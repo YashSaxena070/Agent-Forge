@@ -1,7 +1,10 @@
 package com.agentforge.backend.auth.service;
 
 import com.agentforge.backend.auth.dto.*;
+import com.agentforge.backend.audit.AuditService;
 import com.agentforge.backend.auth.exception.EmailAlreadyExistsException;
+import com.agentforge.backend.auth.exception.MfaRequiredException;
+import com.agentforge.backend.mfa.MfaService;
 import com.agentforge.backend.auth.exception.InvalidRefreshTokenException;
 import com.agentforge.backend.auth.exception.RefreshTokenReuseException;
 import com.agentforge.backend.auth.mapper.AuthMapper;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -36,11 +40,16 @@ public class AuthServiceImpl implements AuthService {
     private final JwtProperties jwtProperties;
     private final RefreshTokenRepository refreshTokenRepository;
     private final RefreshTokenService refreshTokenService;
+    private final MfaService mfaService;
+    private final AuditService auditService;
+    private final LoginThrottle loginThrottle;
 
     @Override
     public UserResponse register(RegisterRequest request) {
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        request.setEmail(request.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
+        request.setFullName(request.getFullName().trim());
+        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
             throw new EmailAlreadyExistsException(
                     "Email already registered.");
         }
@@ -52,23 +61,45 @@ public class AuthServiceImpl implements AuthService {
         user.setSystemRole(SystemRole.USER);
         user.setEmailVerified(false);
         User savedUser = userRepository.save(user);
+        auditService.success("AUTH", "USER_REGISTERED", savedUser.getId(), null, "USER", savedUser.getId());
 
         return authMapper.toUserResponse(savedUser);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = MfaRequiredException.class)
     @Override
     public JwtResponse login(LoginRequest request,
             HttpServletRequest httpRequest) {
 
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.email(),
-                        request.password()));
+        String ip = getClientIpAddress(httpRequest);
+        String email = request.email().trim();
+        loginThrottle.check(email);
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            email,
+                            request.password()));
+        } catch (AuthenticationException e) {
+            loginThrottle.recordFailure(email);
+            auditService.failure("AUTH", "LOGIN", null, ip, java.util.Map.of("email", email, "reason", e.getClass().getSimpleName()));
+            throw e;
+        }
+        loginThrottle.reset(email);
 
         User user = userRepository
-                .findByEmail(request.email())
+                .findByEmailIgnoreCase(email)
                 .orElseThrow();
+
+        if (mfaService.isEnabled(user)) {
+            if (request.mfaCode() == null || request.mfaCode().isBlank()) {
+                throw new MfaRequiredException(false);
+            }
+            if (!mfaService.verify(user, request.mfaCode())) {
+                auditService.failure("AUTH", "LOGIN_MFA", user.getId(), ip, java.util.Map.of("reason", "invalid code"));
+                throw new MfaRequiredException(true);
+            }
+        }
+        auditService.success("AUTH", "LOGIN", user.getId(), ip, "USER", user.getId());
 
         String accessToken = jwtService.generateAccessToken(user);
 
@@ -78,7 +109,7 @@ public class AuthServiceImpl implements AuthService {
         String deviceNameHeader = httpRequest.getHeader("X-Device-Name");
         String deviceTypeHeader = httpRequest.getHeader("X-Device-Type");
 
-        String ipAddress = getClientIpAddress(httpRequest);
+        String ipAddress = ip;
 
         String deviceType = detectDeviceType(userAgent, deviceTypeHeader);
 
@@ -143,7 +174,8 @@ public class AuthServiceImpl implements AuthService {
 
         RefreshToken existingToken = refreshTokenService.findValidToken(oldToken);
 
-        if (!jwtService.isTokenValid(oldToken)) {
+        if (!jwtService.isTokenValid(oldToken)
+                || !JwtService.TYPE_REFRESH.equals(jwtService.extractType(oldToken))) {
 
             existingToken.setRevoked(true);
 

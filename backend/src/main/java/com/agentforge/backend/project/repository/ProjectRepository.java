@@ -27,6 +27,19 @@ public interface ProjectRepository
             Organization organization
     );
 
+    boolean existsByOrganizationAndNameIgnoreCaseAndStatusNotIn(
+            Organization organization,
+            String name,
+            java.util.Collection<ProjectStatus> statuses
+    );
+
+    boolean existsByOrganizationAndNameIgnoreCaseAndStatusNotInAndIdNot(
+            Organization organization,
+            String name,
+            java.util.Collection<ProjectStatus> statuses,
+            UUID id
+    );
+
     boolean existsByOrganizationAndSlug(
             Organization organization,
             String slug

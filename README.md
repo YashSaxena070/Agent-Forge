@@ -1,370 +1,185 @@
-# AgentForge ⚡
+# AgentForge
 
-> **Autonomous AI Software Development & Engineering Platform**  
-> An enterprise-grade, multi-agent platform designed to automate the end-to-end software development lifecycle—from requirements analysis, system architecture, and fullstack coding to quality assurance, security reviews, and production deployment.
-
----
-
-## 📑 Table of Contents
-
-- [Overview](#-overview)
-- [System Architecture](#-system-architecture)
-- [Subsystems & Capabilities](#-subsystems--capabilities)
-  - [1. Enterprise Core Backend (Spring Boot 3.4)](#1-enterprise-core-backend-spring-boot-34)
-  - [2. Multi-Agent Orchestration & AI Services (FastAPI + LangGraph)](#2-multi-agent-orchestration--ai-services-fastapi--langgraph)
-  - [3. Frontend Dashboard (Next.js 14)](#3-frontend-dashboard-nextjs-14)
-  - [4. Hybrid RAG & 4-Tier Memory](#4-hybrid-rag--4-tier-memory)
-  - [5. Infrastructure & Full Observability Stack](#5-infrastructure--full-observability-stack)
-- [Project Directory Structure](#-project-directory-structure)
-- [Getting Started](#-getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Quick Start with Docker Compose](#quick-start-with-docker-compose)
-  - [Running Individual Services Locally](#running-individual-services-locally)
-- [Environment Configuration](#-environment-configuration)
-- [API Documentation](#-api-documentation)
-- [Testing](#-testing)
-- [Production Deployment](#-production-deployment)
-- [License](#-license)
-
----
-
-## 🔭 Overview
-
-AgentForge bridges enterprise software engineering governance with cutting-edge autonomous AI agents:
-
-1. **Enterprise Control Plane**: Written in **Java 21 / Spring Boot 3.4**, providing multi-tenant workspace isolation, role-based access control (RBAC), multi-factor authentication (TOTP & WebAuthn / Passkeys), Open Policy Agent (OPA) fine-grained authorization, HashiCorp Vault secrets management, tamper-evident cryptographic audit logs, and automated disaster recovery.
-2. **Autonomous Agent Plane**: Powered by **Python, FastAPI, and LangGraph**, running a coordinated team of 10 specialized agents that brainstorm, design, build, test, and package applications with human-in-the-loop review gates.
-3. **Hybrid RAG & Memory**: Blending dense vector retrieval (Qdrant) and knowledge graphs (Neo4j) with tiered caching (Redis) and relational persistence (PostgreSQL) for deep contextual awareness.
-4. **Developer UI**: A modern **Next.js 14** web console featuring real-time WebSocket state streaming, interactive workflow graph visualization, and agent approval dashboards.
-
----
-
-## 🏛 System Architecture
+Describe a small app in plain English, e.g. *"a website for my tea cafe with a menu, opening hours
+and a contact page"*. A team of AI agents then plans it, writes the code, writes and runs tests,
+fixes what fails, runs a security scan and a code review, packages it as a hardened container,
+**asks for your approval**, and deploys it to Docker on your machine or on your own server.
 
 ```
-                                  ┌────────────────────────────────────────┐
-                                  │       Client / Developer Browser       │
-                                  └───────────────────┬────────────────────┘
-                                                      │ HTTPS / WSS
-                                                      ▼
-                       ┌──────────────────────────────────────────────────────────────┐
-                       │                   API Gateway & Ingress                      │
-                       └──────────────┬───────────────────────────────┬───────────────┘
-                                      │                               │
-            ┌─────────────────────────┴─────────┐   ┌─────────────────┴────────────────────────┐
-            │   Enterprise Core Backend         │   │   AI & Multi-Agent Orchestration         │
-            │   (Spring Boot 3.4 / Java 21)     │   │   (FastAPI / LangGraph / Python)         │
-            ├───────────────────────────────────┤   ├──────────────────────────────────────────┤
-            │ • Multi-tenant Workspaces         │   │ • 10 Specialized Software Agents         │
-            │ • RBAC & OPA Fine-grained Auth    │   │ • LangGraph StateMachine Workflows       │
-            │ • MFA: TOTP & WebAuthn Passkeys   │   │ • Model Context Protocol (MCP) Tools     │
-            │ • HashiCorp Vault Envelope Encrypt│   │ • Human-in-the-loop Approval Nodes       │
-            │ • SHA-256 Audit Hash Chain        │   │ • Hybrid RAG (Qdrant Vector + Neo4j)     │
-            │ • Disaster Recovery & Backups     │   │ • Temporal Durable Workflow Engine       │
-            └─────────────────┬─────────────────┘   └─────────────────┬────────────────────────┘
-                              │                                       │
-                              └───────────────────┬───────────────────┘
-                                                  ▼
-                       ┌──────────────────────────────────────────────────────────────┐
-                       │                     Data & Memory Layer                      │
-                       ├──────────────────────┬───────────────────────┬───────────────┤
-                       │  PostgreSQL (Data)   │  Redis (Sessions)     │  Qdrant (RAG) │
-                       │  pgvector (Vectors)  │  Neo4j (Knowledge)    │  MinIO (S3)   │
-                       └──────────────────────┴───────────────────────┴───────────────┘
-                                                  ▲
-                                                  │ Telemetry
-                       ┌──────────────────────────┴───────────────────────────────────┐
-                       │               Observability & Monitoring Stack               │
-                       ├──────────────────────┬───────────────────────┬───────────────┤
-                       │  Prometheus (Metrics)│  Grafana (Dashboards) │  Loki (Logs)  │
-                       │  OpenTelemetry (OTel)│  Tempo (APM Tracing)  │  Micrometer   │
-                       └──────────────────────┴───────────────────────┴───────────────┘
+ Browser ──► frontend (Next.js)  ── httpOnly-cookie session, proxies API calls
+                │
+                ├──► backend (Spring Boot, Java 21)        identity & control plane
+                │      register / login / refresh rotation / sessions, TOTP 2FA,
+                │      organizations, projects, members, encrypted deploy targets,
+                │      hash-chained audit log, RS256 JWT + JWKS endpoint
+                │
+                └──► agent-engine (FastAPI + LangGraph)    the AI software team
+                       planner → architect → developer → QA → sandboxed tests ⇄ fix loop
+                       → security scan ⇄ fix → reviewer → devops → ⏸ your approval → deploy
+                       │                                                     │
+                       └─ verifies JWTs via backend JWKS          fetches deploy credentials
+                                                                  over an internal API
+ PostgreSQL: backend schema (Flyway) + engine runs, events and LangGraph checkpoints
 ```
 
----
+## Quick start (Windows)
 
-## 🧩 Subsystems & Capabilities
+You need **Docker Desktop**. Nothing else.
 
-### 1. Enterprise Core Backend (Spring Boot 3.4)
-- **Multi-Tenant Hierarchy**: Strict isolation between Organizations, Workspaces, and Projects with tenant context propagators (`WorkspaceContextFilter`, `WorkspaceContextHolder`).
-- **Identity & Access Management (IAM)**: OAuth2 Resource Server, OIDC / SAML SSO integration, JWT access & refresh tokens with rotation and revocation blacklist.
-- **Enterprise MFA / Passkeys**:
-  - RFC 6238 TOTP (Google Authenticator) with QR generation and encrypted secret storage.
-  - FIDO2 / WebAuthn passkey registration and attestation via Yubico WebAuthn Server.
-  - Cryptographically secure emergency backup recovery codes.
-- **Fine-Grained Authorization (OPA)**: Open Policy Agent client evaluating dynamic declarative policies for critical project operations.
-- **Secrets & Data Protection**: HashiCorp Vault transit engine integration, AES-256-GCM envelope encryption for sensitive credentials (`CryptoUtil`).
-- **Cryptographic Audit Logs**: Tamper-evident ledger linking log events via SHA-256 hash chains (`AuditService`).
-- **Disaster Recovery**: Automated scheduled database dumps (`pg_dump`), GZIP compression, SHA-256 integrity verification, and instant restore pipelines (`BackupService`).
-
-### 2. Multi-Agent Orchestration & AI Services (FastAPI + LangGraph)
-- **10 Specialized Engineering Agents**:
-  | Agent | Primary Responsibilities |
-  |---|---|
-  | **Planner** | Requirements parsing, epic decomposition, milestone scheduling |
-  | **Product Manager** | User stories, acceptance criteria, priority matrix |
-  | **Architect** | Architecture decisions (ADRs), API contract definitions, data models |
-  | **Backend** | Endpoint generation, business logic, persistence layers, auth integration |
-  | **Frontend** | React/Next.js component implementation, state management, styling |
-  | **Database** | Migration generation (Flyway/Alembic), query optimization, indexing |
-  | **QA** | Unit, integration, and E2E test plan generation and execution |
-  | **Security** | OWASP Top 10 threat modeling, static code analysis, dependency audits |
-  | **DevOps** | Dockerfile creation, Helm / K8s manifests, CI/CD pipeline automation |
-  | **Reviewer** | Cross-cutting code reviews, architectural quality gates, lint enforcement |
-- **Durable Execution & Checkpoints**: Temporal and LangGraph `MemorySaver` checkpointers enable resumable workflows, safe rollbacks, and interactive human-in-the-loop approval.
-- **Model Context Protocol (MCP)**: Tool integration for GitHub, Docker daemon, Kubernetes clusters, local filesystem, and web research.
-
-### 3. Frontend Dashboard (Next.js 14)
-- Built on the Next.js App Router with TypeScript, Tailwind CSS, and Radix UI components.
-- Interactive workflow graphs visualizing agent node states, token consumption, and intermediate code diffs.
-- Live streaming execution updates over WebSockets.
-- Human review gates allowing engineers to approve, revise, or reject agent decisions.
-
-### 4. Hybrid RAG & 4-Tier Memory
-- **Short-Term Memory**: Redis-backed conversation cache for fast agent reasoning context.
-- **Long-Term Memory**: PostgreSQL entity storage tracking historical projects, builds, and audit events.
-- **Semantic Vector Memory**: Qdrant vector database indexing codebase symbols, documentation, and pull request history.
-- **Relationship Knowledge Graph**: Neo4j graph database storing dependencies, microservice call graphs, and architectural topologies.
-
-### 5. Infrastructure & Full Observability Stack
-- **Prometheus & Micrometer**: SLI/SLO latency timers, error counters, and agent token usage metrics.
-- **Grafana**: Pre-configured dashboards for system health, agent KPIs, and cluster metrics.
-- **Loki & Promtail**: Centralized structured JSON logging across all backend and agent microservices.
-- **Tempo & OpenTelemetry**: Distributed tracing linking HTTP requests to downstream LLM agent tool calls.
-
----
-
-## 📁 Project Directory Structure
-
-```
-AgentForge/
-├── backend/                      # Enterprise Java Core Backend
-│   ├── src/main/java/com/agentforge/backend/
-│   │   ├── audit/                # Cryptographic audit logging & hash chaining
-│   │   ├── auth/                 # Authentication, JWT, and session management
-│   │   ├── common/               # ApiResponse, exceptions, crypto utilities
-│   │   ├── config/               # Enterprise RSA keys & OAuth2 security configs
-│   │   ├── disaster/             # Automated backup & restore engine
-│   │   ├── domain/               # JPA entities (User, Org, Project, MFA)
-│   │   ├── mfa/                  # TOTP & WebAuthn / Passkeys controller & services
-│   │   ├── monitoring/           # Micrometer SLI metrics & Prometheus hooks
-│   │   ├── organization/         # Organization & membership management
-│   │   ├── project/              # Project and project-member services
-│   │   ├── security/             # Spring Security, OPA client, Vault client
-│   │   └── tenant/               # Workspace multi-tenancy & context filtering
-│   ├── src/main/resources/       # application.yml, DB migrations (Flyway V1..V10)
-│   ├── pom.xml                   # Maven dependencies (Spring Boot 3.4.2, Java 21)
-│   └── mvnw.cmd / mvnw           # Maven wrapper scripts
-│
-├── ai-services/                  # Agentic Microservice Suite
-│   ├── agent-service/            # Core FastAPI agent runtime & state graphs
-│   ├── planner-service/          # Planning & task decomposition service
-│   ├── workflow-service/         # Workflow graph dispatcher
-│   ├── rag-service/              # Vector & graph search engine
-│   ├── mcp-service/              # Model Context Protocol tools
-│   └── shared-ai/                # Shared LLM abstractions and prompts
-│
-├── apps/                         # Fullstack Application Modules
-│   ├── backend/                  # Python FastAPI service for multi-agent execution
-│   │   ├── src/                  # Agents, orchestration nodes, API v1, RAG
-│   │   ├── alembic/              # Database schema migrations
-│   │   └── requirements.txt      # Python dependencies
-│   └── frontend/                 # Next.js 14 Dashboard
-│       ├── src/                  # App router pages, components, lib
-│       ├── tailwind.config.ts    # Tailwind styling config
-│       └── package.json          # Node dependencies
-│
-├── services/
-│   └── shared/                   # Shared Python schemas, config, telemetry, & utils
-│
-├── infra/                        # Infrastructure Configurations
-│   ├── docker/                   # Dockerfiles for backend, frontend, and workers
-│   └── kubernetes/               # K8s base manifests, RBAC, deployments, ingress
-│
-├── monitoring/                   # Observability Stack
-│   ├── prometheus/               # Prometheus scrape configs & alert rules
-│   ├── grafana/                  # Dashboards (AgentForge Overview) & datasources
-│   ├── loki/                     # Loki log aggregation configs
-│   └── tempo/                    # Tempo tracing configs
-│
-├── docker-compose.yml            # Full production stack (apps + databases + monitoring)
-├── docker-compose.dev.yml        # Development environment stack
-├── Makefile                      # Quick developer CLI shortcuts
-├── pyproject.toml                # Python workspace metadata
-└── README.md                     # Project documentation
+```powershell
+cd D:\desktop\AgentForge
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # makes .env, asks for your LLM key
+docker compose up -d --build                                 # first build takes a few minutes
 ```
 
----
+Open **http://localhost:3000**, create an account, click **New app**, pick the *Tea cafe website* example
+and press **Build it**. Watch the agents in the Activity tab. When the run reaches *Needs your approval*,
+look at the files and quality report, then **Approve & deploy**. The app comes up at
+`http://localhost:81xx`.
 
-## 🚀 Getting Started
+Linux/macOS: `./scripts/setup.sh && docker compose up -d --build`.
 
-### Prerequisites
+### Free LLM options
 
-Ensure the following tools are installed on your machine:
-- **Java Development Kit (JDK) 21+** (`java -version`)
-- **Python 3.11+** (`python --version`)
-- **Node.js 20+** & **npm** / **pnpm** (`node -v`)
-- **Docker** & **Docker Compose** (`docker compose version`)
-
----
-
-### Quick Start with Docker Compose
-
-To spin up all databases, message brokers, and observability infrastructure:
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/your-org/AgentForge.git
-cd AgentForge
-
-# 2. Copy the sample environment file
-cp .env.example .env
-
-# 3. Start the infrastructure containers
-docker compose up -d postgres redis qdrant neo4j minio
-```
-
----
-
-### Running Individual Services Locally
-
-#### 1. Java Enterprise Backend (`backend/`)
-```bash
-cd backend
-
-# Compile and verify tests
-./mvnw clean compile -DskipTests   # Windows: .\mvnw.cmd clean compile -DskipTests
-
-# Run the Spring Boot application
-./mvnw spring-boot:run              # Windows: .\mvnw.cmd spring-boot:run
-```
-*The Spring Boot API runs at `http://localhost:8080/api`.*
-
-#### 2. AI Agent Service (`ai-services/agent-service/`)
-```bash
-cd ai-services/agent-service
-
-# Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start the FastAPI service
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-*Health check is available at `http://localhost:8000/health`.*
-
-#### 3. Frontend Dashboard (`apps/frontend/`)
-```bash
-cd apps/frontend
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-```
-*The dashboard opens at `http://localhost:3000`.*
-
----
-
-## ⚙️ Environment Configuration
-
-Copy `.env.example` to `.env` in the root and configure required credentials:
-
-```ini
-# Database & Cache
-DATABASE_URL=jdbc:postgresql://localhost:5432/agentforge
-DATABASE_USERNAME=agentforge
-DATABASE_PASSWORD=agentforge_dev
-REDIS_HOST=localhost
-REDIS_PORT=6379
-
-# Vector & Graph Databases
-QDRANT_URL=http://localhost:6333
-NEO4J_URI=bolt://localhost:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=agentforge_dev
-
-# JWT Security
-JWT_SECRET=your-256-bit-secret-key-base64-encoded==
-JWT_ACCESS_TOKEN_EXPIRATION=900000        # 15 minutes
-JWT_REFRESH_TOKEN_EXPIRATION=2592000000    # 30 days
-
-# LLM Providers
-OPENAI_API_KEY=sk-proj-...
-ANTHROPIC_API_KEY=sk-ant-...
-
-# OPA & Vault Integration
-OPA_URL=http://localhost:8181
-VAULT_URL=http://localhost:8200
-VAULT_TOKEN=your-vault-token
-```
-
----
-
-## 📖 API Documentation
-
-Once services are running, interactive API documentation is available at:
-
-| Service | Swagger UI / OpenAPI | Endpoint |
+| Provider | Cost | Setup |
 |---|---|---|
-| **Enterprise Backend** | `http://localhost:8080/api/swagger-ui.html` | `/api/v1/**` |
-| **AI Agent Service** | `http://localhost:8000/docs` | `/agent/**`, `/health` |
-| **FastAPI Orchestrator** | `http://localhost:8001/docs` | `/api/v1/**` |
+| **Google Gemini** (default) | free tier | API key from https://aistudio.google.com/apikey |
+| **Groq** | free tier | API key from https://console.groq.com/keys |
+| **NVIDIA** (recommended) | API key | key from https://build.nvidia.com, `LLM_PROVIDER=nvidia`: Nemotron 3 Ultra, with Nemotron 3.5 Super as fallback |
+| **Ollama** | free, local | install https://ollama.com, `ollama pull qwen2.5-coder:7b`, choose option 3 in setup |
+| OpenRouter | free `:free` models | `LLM_PROVIDER=openrouter` |
+| OpenAI / Anthropic | paid | `LLM_PROVIDER=openai` / `anthropic` |
 
----
+Free tiers are rate limited. The engine throttles itself (`LLM_REQUESTS_PER_MINUTE`, default 8; NVIDIA 30)
+and retries on 429s. After the shared stylesheet, scripts and layout are written, pages are generated
+`LLM_PARALLEL_CALLS` at a time (default 1; NVIDIA 4). A typical small app takes roughly 10–20 model calls. If a provider renames a model, set
+`LLM_MODEL` in `.env`.
 
-## 🧪 Testing
+**Two providers.** Planning and design are short calls, so they can run on a fast provider while the
+large model writes the code. Set `LLM_PROVIDER_1=groq` and `LLM_GROQ_API_KEY=...` (or the long names
+`LLM_PLANNING_PROVIDER` / `LLM_PLANNING_API_KEY`; `LLM_PLANNING_MODEL` is optional). The planner and
+architect (`LLM_PLANNING_AGENTS`) then use Groq, while development, QA, fixes and review stay on `LLM_PROVIDER`.
+If the planning provider fails, those agents fall back to the main one. `python -m app.llm.check` tests both.
 
-```bash
-# Run Java Spring Boot unit & integration tests
-cd backend
-./mvnw test                         # Windows: .\mvnw.cmd test
+When the main model is overloaded (HTTP 503), out of its daily quota or unavailable, the engine switches to
+the fallback models (`LLM_FALLBACK_MODELS`; Gemini default: `gemini-3.6-flash,gemini-3.5-flash-lite`) and
+skips the failing model for a few minutes.
 
-# Run Python AI service tests
-cd apps/backend
-pytest tests/ -v
-
-# Run Frontend linting & tests
-cd apps/frontend
-npm run lint
-npm run test
-```
-
----
-
-## 🚢 Production Deployment
-
-### Docker Container Builds
+**Test your key and models:**
 
 ```bash
-# Build backend container
-docker build -t agentforge/backend:latest -f infra/docker/Dockerfile.backend .
-
-# Build frontend container
-docker build -t agentforge/frontend:latest -f infra/docker/Dockerfile.frontend .
-
-# Build agent worker container
-docker build -t agentforge/worker:latest -f infra/docker/Dockerfile.worker .
+docker compose exec engine python -m app.llm.check
 ```
 
-### Kubernetes Manifest Deployment
+It shows whether the key is accepted and what each model answers. It uses one tiny request per model.
+
+| You see | Meaning |
+|---|---|
+| HTTP 503 "model is overloaded" | Google's servers are busy. Your key is fine; fallback models take over, or click Retry later |
+| HTTP 429 "per day" | Daily free quota used up for that model (Gemini resets at midnight Pacific time) |
+| HTTP 400/401 "API key not valid" | Wrong key. Fix `LLM_API_KEY` in `.env`, then `docker compose up -d engine` |
+| HTTP 404 | Model renamed or retired. Change `LLM_MODEL` / `LLM_FALLBACK_MODELS` |
+| HTTP 413 | Request too large for the model (see `LLM_MAX_REQUEST_TOKENS`) |
+
+## How a run works
+
+| Step | Agent | What happens |
+|---|---|---|
+| Plan | Planner | Prompt → spec: pages, features, stack, testable acceptance criteria |
+| Design | Architect | File plan inside a vetted stack template: `static` nginx site, `node` Express app (frontend + JSON API + SQLite, the default when a backend is needed), or `fastapi` app with SQLite (when Python is asked for) |
+| Code | Developer | Writes every file; model output can only touch allowed paths |
+| Test | QA | Writes feature tests from the acceptance criteria and a generated outline of the real pages (selectors, headings, list counts, links); platform baseline tests (links, accessibility basics, health, security headers) always run |
+| Fix loop | Developer | Failing tests → fix → re-test (up to `MAX_FIX_ITERATIONS`, default 3). The developer sees the failing tests' code next to their failures, can patch long files with search/replace EDIT blocks instead of retyping them (which keeps fixes inside small free-tier context windows), and may correct a wrong test instead of bending the code to it. QA tests use an HTML helper (`tests/htmlutil.py`: CSS-style selectors, visible text, links, images) |
+| Test review | QA | When a fix leaves exactly the same tests failing, QA re-checks just those tests against the outline and corrects or removes the wrong ones (once per round; doesn't use a fix attempt) |
+| Security | Security | Static rules: secrets, SQL injection, eval, XSS sinks, inline scripts (CSP). High findings → fix loop |
+| Review | Reviewer | Scores the release; a weak score triggers one improvement round |
+| Package | DevOps | Hardened multi-stage Dockerfile (non-root), CI workflow, docker-compose, Kubernetes manifest, README |
+| Approve | **You** | Deploy, request changes (loops back through fix → test → review), finish without deploying, or reject |
+| Deploy | DevOps | Builds the image on the target, swaps the container, waits for the health check, **rolls back** on failure |
+
+Generated tests run in a throwaway container with **no network** and CPU, memory and PID limits.
+Every step is checkpointed in PostgreSQL, so runs survive restarts. A failed run can be **retried**
+from the step that failed. A run in progress can be **cancelled** and resumed later from its last
+finished step. The forge line shows which gate (tests, security, review or your feedback) sent the build
+back to the developer, and which attempt it is on.
+
+Static sites get a **live preview** in the run page (desktop, laptop, tablet and phone sizes) before you
+deploy anything. The preview is served in a sandboxed frame without same-origin rights, through a signed
+link that expires after two hours (`PREVIEW_TTL_SECONDS`), so generated code can never act as you.
+
+## Deploying to your own server
+
+Locally, the engine uses the Docker socket. To deploy to another machine, expose its Docker API
+with TLS (Docker's documented *Protect the Docker daemon socket*: generate a CA plus server and client
+certificates, then start `dockerd` with `--tlsverify` on port 2376). Then go to **Settings → Deploy
+targets → Add server**, paste `ca.pem`, `cert.pem` and `key.pem`, and save. The connection is tested
+right away. Certificates are stored AES-256-GCM encrypted by the backend. The UI never gets them back.
+Only the engine can read them, through a token-protected internal API, at deploy time, and every
+read is audit-logged. When you approve a release, choose the server in the **Deploy to** list.
+
+On a shared server, set `ALLOW_LOCAL_DEPLOY=false` so users can only deploy to their own targets.
+
+## Security model
+
+* RS256 JWTs (15 min access, 30-day rotating refresh with reuse detection). Signing keys are generated on
+  first start and persisted in a volume. The engine verifies tokens through the JWKS endpoint.
+* The browser never sees tokens: the Next.js server keeps them in `httpOnly`, `SameSite` cookies.
+* Optional TOTP two-factor login with hashed one-time backup codes and lockout. Each code is accepted
+  once (replayed codes are refused, also under concurrent sign-ins).
+* Sign-in throttling: after 10 wrong passwords for an email within 15 minutes, that email is locked for
+  15 minutes (`429` with `Retry-After`). Emails are case-insensitive.
+* Strict Content-Security-Policy with a per-request nonce (`'strict-dynamic'`), `frame-ancestors 'none'`,
+  HSTS, `nosniff` and a locked-down `Permissions-Policy` on every page.
+* Errors never leak internals: expected problems return a clear 4xx message, anything else a 500 with a
+  short reference that matches the server log.
+* Organization roles (OWNER/ADMIN/DEVELOPER/VIEWER) control projects and who may deploy.
+* Append-only, SHA-256 hash-chained audit log, enforced by a DB trigger, covering logins, MFA changes,
+  deploy-target creation and credential access.
+* Generated code is confined to allowed paths. Dockerfiles, web-server config, security middleware and
+  baseline tests come from templates the model cannot overwrite.
+
+## Development
 
 ```bash
-# Apply namespace, RBAC, and base manifests
-kubectl apply -f infra/kubernetes/base/namespace.yaml
-kubectl apply -f infra/kubernetes/base/rbac.yaml
-kubectl apply -f infra/kubernetes/base/secrets.yaml
-kubectl apply -f infra/kubernetes/base/backend-deployment.yaml
-kubectl apply -f infra/kubernetes/base/frontend-deployment.yaml
-kubectl apply -f infra/kubernetes/base/ingress.yaml
+docker compose -f docker-compose.dev.yml up -d           # PostgreSQL only
+cd backend && ./mvnw spring-boot:run                     # :8080 (dev profile, ephemeral JWT key)
+cd agent-engine && pip install -r requirements-dev.txt && uvicorn app.main:app --reload   # :8000
+cd frontend && npm install && npm run dev                # :3000
 ```
 
----
+### Tests
 
-## 📄 License
+| Suite | Command | What it covers |
+|---|---|---|
+| Engine | `cd agent-engine && pytest` | Units plus offline pipeline runs with a scripted LLM: fix loops, retry, cancel/resume, preview, failure mapping |
+| Backend | `cd backend && ./mvnw verify` | Units and the Spring context against PostgreSQL (`INTEGRATION_TESTS=true`) |
+| Frontend | `cd frontend && npm run lint && npm run typecheck && npm run build` | Lint, types, production build |
+| System | `make up && make e2e` | The running stack through the web proxy: auth, MFA, throttling, tenants, invitations, deploy targets, engine API, error handling, security headers, and a real browser (Playwright) checking the CSP, hydration and the main flows |
+| Full run | `make e2e-full` | One real app built by the LLM in `.env`: tests, preview, deploy to local Docker, stop, delete (spends quota, about 10 minutes) |
 
-This project is licensed under the [MIT License](LICENSE).
+The system tests need Python with `pip install -r e2e/requirements.txt`; the browser tests also need
+`pip install playwright && playwright install chromium` and skip without it.
+
+Monitoring (optional): `docker compose --profile monitoring up -d`, then Prometheus at :9090 and
+Grafana at :3001.
+
+## Layout
+
+```
+backend/        Spring Boot identity & control plane (Flyway migrations in src/main/resources/db/migration)
+agent-engine/   FastAPI + LangGraph engine
+  app/agents/     planner, architect, developer, tester (QA), security, reviewer, devops
+  app/pipeline/   LangGraph graph, run manager, events, workspace
+  app/stacks/     vetted templates for generated apps (static, node, fastapi)
+  app/sandbox/    isolated test runner
+  app/deploy/     Docker deployer (local socket or remote TLS), health check + rollback
+frontend/       Next.js 14 UI and backend-for-frontend
+infra/ monitoring/ scripts/   compose helpers, Prometheus/Grafana, setup and cleanup scripts
+```
+
+## Limits
+
+AgentForge is built for **small** apps: up to about 8 pages, static sites, or a Node.js (Express) or FastAPI app with SQLite.
+Output quality depends on the model. Free models work for brochure sites and simple forms. Larger
+models do noticeably better on multi-page CRUD apps. Every release goes through your approval for
+exactly that reason.

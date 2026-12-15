@@ -1,78 +1,75 @@
 package com.agentforge.backend.security.jwt;
 
 import com.agentforge.backend.domain.user.User;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
-import com.nimbusds.jose.jwk.source.JWKSource;
-import com.nimbusds.jose.proc.SecurityContext;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Service;
 
-import com.nimbusds.jose.jwk.JWKSet;
-
-import javax.crypto.SecretKey;
-import java.security.interfaces.RSAPrivateKey;
-import java.security.interfaces.RSAPublicKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
+/** Issues and verifies RS256 JWTs. The "typ" claim separates access from refresh tokens. */
 @Service
 @RequiredArgsConstructor
 public class JwtService {
 
+    public static final String TYPE_ACCESS = "access";
+    public static final String TYPE_REFRESH = "refresh";
+
     private final JwtProperties properties;
-    private final JWKSource<SecurityContext> jwkSource;
-    private final JwtDecoder jwtDecoder;
+    private final JwtKeyProvider keys;
+
+    public String generateAccessToken(User user) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("typ", TYPE_ACCESS);
+        claims.put("userId", user.getId().toString());
+        claims.put("name", user.getFullName());
+        claims.put("role", user.getSystemRole().name());
+        claims.put("permissions", user.getSystemRole().getPermissions());
+        return generateToken(claims, user.getEmail(), properties.accessTokenExpiration());
+    }
+
+    public String generateRefreshToken(User user) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("typ", TYPE_REFRESH);
+        return generateToken(claims, user.getEmail(), properties.refreshTokenExpiration());
+    }
+
+    private String generateToken(Map<String, Object> claims, String subject, long expirationMillis) {
+        Date now = new Date();
+        return Jwts.builder()
+                .header().keyId(keys.keyId()).and()
+                .claims(claims)
+                .id(UUID.randomUUID().toString())
+                .subject(subject)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + expirationMillis))
+                .issuer(properties.issuer())
+                .audience().add(properties.audience()).and()
+                .signWith(keys.privateKey(), Jwts.SIG.RS256)
+                .compact();
+    }
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
     }
 
+    public String extractType(String token) {
+        return extractClaim(token, c -> c.get("typ", String.class));
+    }
+
     public <T> T extractClaim(String token, Function<Claims, T> resolver) {
-        Claims claims = extractAllClaims(token);
-        return resolver.apply(claims);
+        return resolver.apply(extractAllClaims(token));
     }
 
-    public String generateAccessToken(User user) {
-        Map<String, Object> claims = new HashMap<>();
-
-        claims.put("userId", user.getId().toString());
-        claims.put("role", user.getSystemRole().name());
-        claims.put("permissions", user.getSystemRole().getPermissions());
-
-        return generateToken(claims, user.getEmail(), properties.accessTokenExpiration());
-    }
-
-    public String generateRefreshToken(User user) {
-        return generateToken(new HashMap<>(), user.getEmail(), properties.refreshTokenExpiration());
-    }
-
-    private String generateToken(Map<String, Object> claims, String subject, Long expiration) {
-        return Jwts.builder()
-                .claims(claims)
-                .id(UUID.randomUUID().toString())
-                .subject(subject)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expiration))
-                .issuer(properties.issuer())
-                .audience().add(properties.audience()).and()
-                .signWith(getSigningKey())
-                .compact();
-    }
-
+    /** Valid signature, issuer, audience and expiry, and the subject matches. */
     public boolean isTokenValid(String token, String email) {
         try {
-            return extractUsername(token).equals(email) && !isTokenExpired(token);
+            return extractUsername(token).equals(email);
         } catch (Exception e) {
             return false;
         }
@@ -87,35 +84,21 @@ public class JwtService {
         }
     }
 
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
+    public boolean isAccessToken(String token) {
+        try {
+            return TYPE_ACCESS.equals(extractType(token));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
-                .verifyWith(getSigningKey())
+                .verifyWith(keys.publicKey())
+                .requireIssuer(properties.issuer())
+                .requireAudience(properties.audience())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-    }
-
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(properties.secret());
-        return Keys.hmacShaKeyFor(keyBytes);
-    }
-
-    public JwtDecoder jwtDecoder() {
-        return jwtDecoder;
-    }
-
-    public Map<String, Object> parseToken(String token) {
-        Claims claims = extractAllClaims(token);
-        Map<String, Object> result = new HashMap<>();
-        claims.forEach(result::put);
-        return result;
     }
 }

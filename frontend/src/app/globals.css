@@ -1,0 +1,68 @@
+@import "@fontsource-variable/big-shoulders-display";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+@layer base {
+  html { @apply bg-steel-900; }
+  body {
+    @apply min-h-screen bg-steel-900 font-sans text-[15px] leading-relaxed text-steel-100 antialiased;
+    background-image:
+      radial-gradient(1200px 600px at 85% -10%, rgba(255, 138, 61, 0.07), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(95, 227, 216, 0.05), transparent 60%);
+    background-attachment: fixed;
+  }
+  ::selection { background: rgba(255, 194, 75, 0.35); color: #fff; }
+  :focus-visible { outline: 2px solid #ffc24b; outline-offset: 2px; border-radius: 6px; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@layer components {
+  .display { @apply font-display font-extrabold leading-[0.92] tracking-[-0.01em]; }
+  .panel { @apply rounded-2xl border border-steel-700/80 bg-steel-850/80 shadow-panel backdrop-blur-sm; background-image: theme("backgroundImage.steel-sheen"); }
+  .input {
+    @apply w-full rounded-xl border border-steel-600 bg-steel-950/60 px-3.5 py-2.5 text-sm text-steel-100 placeholder:text-steel-400 outline-none transition;
+    @apply focus:border-molten/70 focus:ring-4 focus:ring-molten/10 disabled:opacity-60;
+  }
+  .label { @apply mb-1.5 block text-sm font-medium text-steel-200; }
+  .text-molten-gradient { @apply bg-molten bg-clip-text text-transparent; }
+  .hairline { @apply border-steel-700/70; }
+  .code { @apply font-mono text-[12.5px] leading-6; }
+
+  /* rotating molten border used on the prompt composer and approval panel */
+  .heat-border { position: relative; isolation: isolate; }
+  .heat-border::before {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; z-index: -1;
+    background: conic-gradient(from var(--angle), transparent 0deg, #ffc24b 60deg, #ff8a3d 110deg, #e8466b 160deg, transparent 220deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: border-spin 4s linear infinite;
+  }
+  .heat-border.is-idle::before { opacity: 0.35; animation-duration: 9s; }
+}
+
+@keyframes border-spin { to { --angle: 360deg; } }
+
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: #2b3858 transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

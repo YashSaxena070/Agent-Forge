@@ -1,97 +1,66 @@
 package com.agentforge.backend.audit;
 
-import com.agentforge.backend.common.entity.BaseEntity;
-import jakarta.persistence.*;
-import lombok.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/** Append-only, hash-chained audit record. Each row stores the hash of the previous row. */
 @Entity
-@Table(name = "audit_logs",
-        indexes = {
-                @Index(name = "idx_audit_timestamp", columnList = "timestamp"),
-                @Index(name = "idx_audit_actor", columnList = "actor_id"),
-                @Index(name = "idx_audit_resource", columnList = "resource_type, resource_id"),
-                @Index(name = "idx_audit_event_type", columnList = "event_type"),
-                @Index(name = "idx_audit_compliance", columnList = "compliance_tags")
-        })
+@Table(name = "audit_logs")
 @Getter
 @Setter
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
-public class AuditLog extends BaseEntity {
+public class AuditLog {
 
     @Id
-    @GeneratedValue
-    @Column(name = "event_id", columnDefinition = "uuid", updatable = false, nullable = false)
+    @Column(name = "event_id", nullable = false, updatable = false)
     private UUID eventId;
 
     @Column(name = "event_type", nullable = false, length = 100)
     private String eventType;
 
-    @Column(name = "severity", nullable = false, length = 20)
+    @Column(nullable = false, length = 20)
     private String severity;
 
-    @Column(name = "timestamp", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
-    private LocalDateTime timestamp;
+    @Column(name = "occurred_at", nullable = false)
+    private OffsetDateTime occurredAt;
 
-    @Column(name = "actor_id", columnDefinition = "uuid")
+    @Column(name = "actor_id")
     private UUID actorId;
 
-    @Column(name = "actor_type", nullable = false, length = 50)
-    private String actorType;
-
-    @Column(name = "actor_ip", length = 45)
+    @Column(name = "actor_ip", length = 64)
     private String actorIp;
-
-    @Column(name = "actor_user_agent", columnDefinition = "TEXT")
-    private String actorUserAgent;
 
     @Column(name = "resource_type", length = 100)
     private String resourceType;
 
-    @Column(name = "resource_id", columnDefinition = "uuid")
+    @Column(name = "resource_id")
     private UUID resourceId;
 
-    @Column(name = "resource_name", length = 255)
-    private String resourceName;
-
-    @Column(name = "action", nullable = false, length = 100)
+    @Column(nullable = false, length = 100)
     private String action;
 
-    @Column(name = "outcome", nullable = false, length = 20)
+    @Column(nullable = false, length = 20)
     private String outcome;
 
-    @Column(name = "request_id", length = 255)
-    private String requestId;
-
-    @Column(name = "session_id", length = 255)
-    private String sessionId;
-
-    @Column(name = "correlation_id", length = 255)
-    private String correlationId;
-
-    @Column(name = "details", columnDefinition = "jsonb")
-    private String detailsJson;
-
-    @Column(name = "risk_score")
-    @Builder.Default
-    private int riskScore = 0;
-
-    @Column(name = "risk_factors", columnDefinition = "jsonb")
-    private String riskFactorsJson;
-
-    @Column(name = "compliance_tags", columnDefinition = "jsonb")
-    private String complianceTagsJson;
-
-    @Column(name = "data_classification", length = 50)
-    private String dataClassification;
+    /** JSON text; stored as TEXT (not jsonb) so the hashed bytes round-trip exactly. */
+    @Column(name = "details", columnDefinition = "text")
+    private String details;
 
     @Column(name = "previous_hash", length = 64)
     private String previousHash;
 
-    @Column(name = "event_hash", length = 64, unique = true)
+    @Column(name = "event_hash", nullable = false, length = 64, unique = true)
     private String eventHash;
 }

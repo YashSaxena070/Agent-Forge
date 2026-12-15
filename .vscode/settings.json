@@ -3,5 +3,6 @@
   "python.analysis.extraPaths": [
     "${workspaceFolder}/ai-services/agent-service",
     "${workspaceFolder}/ai-services/agent-service/app"
-  ]
+  ],
+  "java.compile.nullAnalysis.mode": "disabled"
 }

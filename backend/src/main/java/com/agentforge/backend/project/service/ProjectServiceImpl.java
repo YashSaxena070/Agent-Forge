@@ -3,6 +3,7 @@ package com.agentforge.backend.project.service;
 import com.agentforge.backend.common.enums.OrganizationRole;
 import com.agentforge.backend.common.enums.ProjectRole;
 import com.agentforge.backend.common.enums.ProjectStatus;
+import com.agentforge.backend.common.exception.ConflictException;
 import com.agentforge.backend.domain.organization.Organization;
 import com.agentforge.backend.domain.project.Project;
 import com.agentforge.backend.domain.project.ProjectMember;
@@ -59,16 +60,21 @@ public class ProjectServiceImpl
                         user
                 );
 
+        String name = request.name().trim();
+        if (projectRepository.existsByOrganizationAndNameIgnoreCaseAndStatusNotIn(organization, name, GONE)) {
+            throw duplicateName(name);
+        }
+
         String slug =
                 generateUniqueSlug(
                         organization,
-                        request.name()
+                        name
                 );
 
         Project project =
                 Project.builder()
                         .organization(organization)
-                        .name(request.name())
+                        .name(name)
                         .slug(slug)
                         .description(
                                 request.description()
@@ -165,9 +171,12 @@ public class ProjectServiceImpl
             );
         }
 
-        project.setName(
-                request.name()
-        );
+        String name = request.name().trim();
+        if (projectRepository.existsByOrganizationAndNameIgnoreCaseAndStatusNotInAndIdNot(
+                project.getOrganization(), name, GONE, project.getId())) {
+            throw duplicateName(name);
+        }
+        project.setName(name);
 
         project.setDescription(
                 request.description()
@@ -326,5 +335,12 @@ public class ProjectServiceImpl
                 .createdAt(project.getCreatedAt())
                 .updatedAt(project.getUpdatedAt())
                 .build();
+    }
+
+    /** Archived and deleted projects do not block their name from being reused. */
+    private static final List<ProjectStatus> GONE = List.of(ProjectStatus.ARCHIVED, ProjectStatus.DELETED);
+
+    private static ConflictException duplicateName(String name) {
+        return new ConflictException("A project named \"" + name + "\" already exists in this organization.");
     }
 }

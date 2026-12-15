@@ -2,8 +2,7 @@ package com.agentforge.backend.auth.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
+import jakarta.validation.constraints.Size;
 
 public record LoginRequest(
 
@@ -12,7 +11,11 @@ public record LoginRequest(
         String email,
 
         @NotBlank(message = "Password is required.")
-        String password
+        String password,
+
+        /* Authenticator-app code or backup code; required when two-factor auth is enabled. */
+        @Size(max = 12)
+        String mfaCode
 
 ) {
 }

@@ -1,0 +1,27 @@
+.PHONY: setup up down logs test test-engine test-frontend test-backend dev-infra
+
+setup:            ## create .env with generated secrets
+	./scripts/setup.sh
+
+up:               ## build and start the whole stack
+	docker compose up -d --build
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f --tail=100
+
+dev-infra:        ## only PostgreSQL, for running services from your IDE
+	docker compose -f docker-compose.dev.yml up -d
+
+test: test-engine test-frontend test-backend
+
+test-engine:
+	cd agent-engine && python -m pytest -q
+
+test-frontend:
+	cd frontend && npm run lint && npm run typecheck
+
+test-backend:
+	cd backend && ./mvnw -B verify

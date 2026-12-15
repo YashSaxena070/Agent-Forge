@@ -1,6 +1,7 @@
 package com.agentforge.backend.organization.service;
 
 import com.agentforge.backend.common.enums.OrganizationRole;
+import com.agentforge.backend.common.exception.NotFoundException;
 import com.agentforge.backend.domain.organization.Organization;
 import com.agentforge.backend.domain.organization.OrganizationMember;
 import com.agentforge.backend.domain.user.User;
@@ -157,7 +158,7 @@ public class OrganizationServiceImpl
                 organizationRepository
                         .findById(organizationId)
                         .orElseThrow(() ->
-                                new RuntimeException(
+                                new OrganizationNotFoundException(
                                         "Organization not found."
                                 )
                         );
@@ -170,7 +171,7 @@ public class OrganizationServiceImpl
                         );
 
         if (!member) {
-            throw new RuntimeException(
+            throw new OrganizationAccessDeniedException(
                     "You are not a member of this organization."
             );
         }
@@ -227,7 +228,7 @@ public class OrganizationServiceImpl
                                 organization
                         )
                         .orElseThrow(() ->
-                                new RuntimeException(
+                                new NotFoundException(
                                         "Organization member not found."
                                 )
                         );
@@ -308,7 +309,7 @@ public class OrganizationServiceImpl
                                 organization
                         )
                         .orElseThrow(() ->
-                                new RuntimeException(
+                                new NotFoundException(
                                         "Organization member not found."
                                 )
                         );
@@ -384,7 +385,7 @@ public class OrganizationServiceImpl
                                 organization
                         )
                         .orElseThrow(() ->
-                                new RuntimeException(
+                                new NotFoundException(
                                         "New owner member not found."
                                 )
                         );

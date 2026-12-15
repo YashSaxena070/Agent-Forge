@@ -2,6 +2,7 @@ package com.agentforge.backend.domain.mfa;
 
 import com.agentforge.backend.domain.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,17 +16,16 @@ public interface MfaMethodRepository extends JpaRepository<MfaMethod, UUID> {
 
     List<MfaMethod> findByUserAndStatus(User user, MfaStatus status);
 
-    List<MfaMethod> findAllByUserAndMethodTypeAndStatus(
-            User user, MfaType type, MfaStatus status);
+    Optional<MfaMethod> findFirstByUserAndMethodTypeAndStatus(User user, MfaType type, MfaStatus status);
 
-    Optional<MfaMethod> findByUserAndMethodTypeAndStatus(
-            User user, MfaType type, MfaStatus status);
+    Optional<MfaMethod> findByIdAndUser(UUID id, User user);
 
-    Optional<MfaMethod> findByCredentialId(String credentialId);
+    boolean existsByUserAndStatus(User user, MfaStatus status);
 
-    @Query("SELECT m FROM MfaMethod m WHERE m.user = :user AND m.methodType = :type AND m.status = :status")
-    List<MfaMethod> findByUserAndMethodTypeAndStatusNative(
-            @Param("user") User user,
-            @Param("type") MfaType type,
-            @Param("status") MfaStatus status);
+    void deleteByUserAndStatus(User user, MfaStatus status);
+
+    /** Records that a TOTP step was used; returns 0 when it (or a later step) already was. */
+    @Modifying(flushAutomatically = true)
+    @Query("update MfaMethod m set m.lastTotpStep = :step where m.id = :id and (m.lastTotpStep is null or m.lastTotpStep < :step)")
+    int claimTotpStep(@Param("id") UUID id, @Param("step") long step);
 }

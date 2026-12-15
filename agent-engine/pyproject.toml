@@ -1,0 +1,19 @@
+[project]
+name = "agentforge-engine"
+version = "1.0.0"
+description = "AgentForge multi-agent engine: plans, builds, tests and deploys small web apps"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "S603", "S607", "S108", "S110", "B008", "E501", "UP047"]

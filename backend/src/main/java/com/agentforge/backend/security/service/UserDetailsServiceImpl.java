@@ -19,7 +19,7 @@ public class UserDetailsServiceImpl
     public UserDetails loadUserByUsername(String email)
             throws UsernameNotFoundException {
 
-        return repository.findByEmail(email)
+        return repository.findByEmailIgnoreCase(email == null ? "" : email.trim())
                 .map(CustomUserDetails::new)
                 .orElseThrow(() ->
                         new UsernameNotFoundException(

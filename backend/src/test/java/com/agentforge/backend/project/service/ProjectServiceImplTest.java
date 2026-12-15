@@ -2,6 +2,7 @@ package com.agentforge.backend.project.service;
 
 import com.agentforge.backend.common.enums.ProjectRole;
 import com.agentforge.backend.common.enums.ProjectStatus;
+import com.agentforge.backend.common.exception.ConflictException;
 import com.agentforge.backend.domain.organization.Organization;
 import com.agentforge.backend.domain.project.Project;
 import com.agentforge.backend.domain.user.User;
@@ -22,6 +23,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -84,5 +87,20 @@ class ProjectServiceImplTest {
         assertNotNull(response);
         assertEquals("Test Project", response.name());
         verify(projectMemberRepository, times(1)).save(any());
+    }
+
+    @Test
+    void createProject_rejectsADuplicateNameInTheSameOrganization() {
+        CreateProjectRequest request = new CreateProjectRequest("  Test Project ", "Description");
+
+        when(organizationAccessService.getOrganization(eq(organizationId), eq(user)))
+                .thenReturn(organization);
+        when(projectRepository.existsByOrganizationAndNameIgnoreCaseAndStatusNotIn(eq(organization), eq("Test Project"), any()))
+                .thenReturn(true);
+
+        ConflictException ex = assertThrows(ConflictException.class,
+                () -> projectService.createProject(organizationId, request, user));
+        assertTrue(ex.getMessage().contains("Test Project"));
+        verify(projectRepository, never()).save(any());
     }
 }
