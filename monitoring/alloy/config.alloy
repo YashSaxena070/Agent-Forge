@@ -1,0 +1,60 @@
+// Grafana Alloy: collects AgentForge's metrics every 15 s and sends them to Grafana Cloud.
+// Nothing is stored on this machine. Started by the grafana-cloud compose profile, configured by
+// GRAFANA_CLOUD_PROMETHEUS_URL / _USER / GRAFANA_CLOUD_API_KEY in .env (see README, Monitoring).
+
+// ── the server itself: CPU, memory, disk, network (built-in node_exporter) ─────────────────
+prometheus.exporter.unix "server" {
+  rootfs_path = "/host/root"
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+}
+
+discovery.relabel "server" {
+  targets = prometheus.exporter.unix.server.targets
+
+  rule {
+    target_label = "job"
+    replacement  = "node"
+  }
+  rule {
+    target_label = "instance"
+    replacement  = sys.env("MONITORING_INSTANCE")
+  }
+}
+
+prometheus.scrape "server" {
+  targets         = discovery.relabel.server.output
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
+// ── AgentForge services (same names as the local Prometheus setup, so dashboard and alerts match) ──
+prometheus.scrape "engine" {
+  targets         = [{"__address__" = "engine:8000", "job" = "engine", "instance" = sys.env("MONITORING_INSTANCE")}]
+  metrics_path    = "/metrics"
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
+prometheus.scrape "backend" {
+  targets         = [{"__address__" = "backend:8080", "job" = "backend", "instance" = sys.env("MONITORING_INSTANCE")}]
+  metrics_path    = "/actuator/prometheus"
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.cloud.receiver]
+}
+
+// ── Grafana Cloud ─────────────────────────────────────────────────────────────────────────────
+prometheus.remote_write "cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USER")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
+    }
+  }
+
+  external_labels = {
+    "instance_name" = "agentforge",
+  }
+}

@@ -129,9 +129,28 @@ class RunEvent(Base):
         }
 
 
+class LlmCredential(Base):
+    """A user's own model provider and API key (bring your own key). The key is stored encrypted."""
+
+    __tablename__ = "llm_credentials"
+
+    owner_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    slot: Mapped[str] = mapped_column(String(16), primary_key=True)  # "main" (every agent) or "planning"
+    provider: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str | None] = mapped_column(String(200))
+    base_url: Mapped[str | None] = mapped_column(String(500))
+    api_key_enc: Mapped[str | None] = mapped_column(Text)
+    key_hint: Mapped[str | None] = mapped_column(String(32))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class Database:
     def __init__(self, url: str) -> None:
-        kwargs: dict[str, Any] = {"pool_pre_ping": True}
+        from app.store.dburl import resolve
+
+        url = resolve(url).sqlalchemy_url if url.startswith(("postgres://", "postgresql://")) else url
+        # recycle before hosted poolers / idle timeouts (Neon closes idle connections) cut them
+        kwargs: dict[str, Any] = {"pool_pre_ping": True, "pool_recycle": 240}
         if url.startswith("sqlite"):
             kwargs = {"connect_args": {"timeout": 30}}
         self.engine: AsyncEngine = create_async_engine(url, **kwargs)
@@ -170,6 +189,10 @@ class Database:
 
     async def update_run(self, run_id: str, **fields: Any) -> None:
         fields["updated_at"] = utcnow()
+        if fields.get("status"):
+            from app.core.metrics import metrics, safely
+
+            safely(metrics().status_changed, run_id, str(fields["status"]))
         async with self.sessions() as s:
             await s.execute(update(Run).where(Run.id == run_id).values(**fields))
             await s.commit()
@@ -207,3 +230,31 @@ class Database:
         async with self.sessions() as s:
             q = select(RunEvent).where(RunEvent.run_id == run_id, RunEvent.id > after_id).order_by(RunEvent.id)
             return list((await s.scalars(q)).all())
+
+    # ── users' own model keys ───────────────────────────────────────────
+    async def llm_credentials(self, owner_id: str) -> dict[str, LlmCredential]:
+        async with self.sessions() as s:
+            rows = await s.scalars(select(LlmCredential).where(LlmCredential.owner_id == owner_id))
+            return {r.slot: r for r in rows.all()}
+
+    async def put_llm_credential(self, owner_id: str, slot: str, **fields: Any) -> LlmCredential:
+        async with self.sessions() as s:
+            row = await s.get(LlmCredential, (owner_id, slot))
+            if row is None:
+                row = LlmCredential(owner_id=owner_id, slot=slot, **fields)
+                s.add(row)
+            else:
+                for k, v in fields.items():
+                    setattr(row, k, v)
+                row.updated_at = utcnow()
+            await s.commit()
+            return row
+
+    async def delete_llm_credential(self, owner_id: str, slot: str) -> bool:
+        async with self.sessions() as s:
+            row = await s.get(LlmCredential, (owner_id, slot))
+            if row is None:
+                return False
+            await s.delete(row)
+            await s.commit()
+            return True

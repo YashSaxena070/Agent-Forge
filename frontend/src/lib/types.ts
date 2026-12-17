@@ -50,4 +50,34 @@ export interface DeployTarget {
 
 export interface Me { id: string; fullName: string; email: string; systemRole: string }
 
-export interface SystemInfo { llmProvider: string; llmModel: string; sandbox: string; allowLocalDeploy: boolean; maxFixIterations: number }
+export interface SystemInfo { llmKeySource?: "user" | "either" | "server"; llmProvider: string; llmModel: string; sandbox: string; allowLocalDeploy: boolean; maxFixIterations: number }
+
+/** Bring your own key: the signed-in user's model provider (the key itself never comes back). */
+export interface ModelProvider {
+  id: string;
+  name: string;
+  keyUrl: string | null;
+  free: boolean;
+  note: string;
+  needsKey: boolean;
+  needsEndpoint: boolean;
+  defaultModel: string;
+  defaultEndpoint: string | null;
+}
+export interface ModelKey {
+  provider: string;
+  providerName: string;
+  model: string;
+  customModel: boolean;
+  endpoint: string | null;
+  keyHint: string | null;
+  updatedAt: string | null;
+}
+export interface ModelKeys {
+  source: "user" | "either" | "server";
+  ready: boolean;
+  usingServerKey: boolean;
+  main: ModelKey | null;
+  planning: ModelKey | null;
+  providers: ModelProvider[];
+}

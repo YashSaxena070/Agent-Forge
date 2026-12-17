@@ -37,6 +37,7 @@ $values = @{
     "POSTGRES_PASSWORD"  = New-Token 24
     "ENCRYPTION_KEY"     = New-Secret 32
     "INTERNAL_API_TOKEN" = New-Token 36
+    "GRAFANA_ADMIN_PASSWORD" = New-Token 16
     "LLM_PROVIDER"       = $provider
     "LLM_API_KEY"        = $key
     "LLM_BASE_URL"       = $baseUrl

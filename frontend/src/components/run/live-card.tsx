@@ -12,7 +12,7 @@ export function LiveCard({ run, onStop, busy }: { run: Run; onStop: () => void; 
   const [copied, setCopied] = useState(false);
   return (
     <motion.section
-      initial={{ opacity: 0, scale: 0.96, backgroundColor: "rgba(255,194,75,0.22)", borderColor: "rgba(255,194,75,0.9)" }}
+      initial={{ opacity: 0, scale: 0.96, backgroundColor: "rgba(124,92,255,0.22)", borderColor: "rgba(180,160,255,0.9)" }}
       animate={{ opacity: 1, scale: 1, backgroundColor: "rgba(95,227,216,0.06)", borderColor: "rgba(95,227,216,0.45)" }}
       transition={{ duration: 1.8, ease: "easeOut" }}
       className="relative overflow-hidden rounded-3xl border p-6 sm:p-7"
@@ -27,7 +27,7 @@ export function LiveCard({ run, onStop, busy }: { run: Run; onStop: () => void; 
             </span>
             Live on {d.target_name}
           </div>
-          <a href={d.url} target="_blank" rel="noopener noreferrer" className="mt-2 block truncate font-display text-4xl font-extrabold text-steel-100 transition hover:text-quench sm:text-5xl">
+          <a href={d.url} target="_blank" rel="noopener noreferrer" className="mt-2 block truncate text-4xl font-medium tracking-[-0.045em] text-steel-100 transition hover:text-quench sm:text-5xl">
             {d.url.replace(/^https?:\/\//, "")}
           </a>
           <p className="mt-1 font-mono text-xs text-steel-400">{d.image}</p>

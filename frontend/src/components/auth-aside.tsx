@@ -1,7 +1,9 @@
 "use client";
 
+import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { AGENT_ICON, PixelIcon } from "@/components/landing/pixel-icon";
 import { AGENTS, CREW } from "@/lib/agents";
 
 /** Rotates through the crew on the sign-in screen. */
@@ -12,37 +14,34 @@ export function AuthAside() {
     return () => clearInterval(t);
   }, []);
   const agent = AGENTS[CREW[i]];
-  const Icon = agent.icon;
   return (
     <div>
-      <h2 className="display max-w-md text-6xl uppercase xl:text-7xl">Your crew is standing by</h2>
-      <div className="mt-10 flex items-center gap-3">
-        {CREW.map((id, k) => {
-          const A = AGENTS[id].icon;
-          return (
-            <motion.span
-              key={id}
-              animate={{ scale: k === i ? 1.15 : 1, opacity: k === i ? 1 : 0.45 }}
-              className={`grid h-11 w-11 place-items-center rounded-xl border ${k === i ? "border-molten bg-molten text-steel-950 shadow-glow" : "border-steel-600 bg-steel-850 text-steel-300"}`}
-            >
-              <A className="h-5 w-5" />
-            </motion.span>
-          );
-        })}
+      <p className="eyebrow">[ the crew ]</p>
+      <h2 className="display mt-4 max-w-md text-5xl xl:text-6xl">
+        Your crew is <span className="text-steel-400">standing by</span>
+      </h2>
+      <div className="mt-10 flex items-center gap-4">
+        {CREW.map((id, k) => (
+          <motion.span
+            key={id}
+            animate={{ scale: k === i ? 1.12 : 1, opacity: k === i ? 1 : 0.4 }}
+            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            className={clsx("transition-colors duration-500", k === i ? "text-molten drop-shadow-[0_0_10px_rgba(180,160,255,0.7)]" : "text-steel-400")}
+          >
+            <PixelIcon name={AGENT_ICON[id]} size={30} grid={false} />
+          </motion.span>
+        ))}
       </div>
       <div className="mt-6 h-16">
         <AnimatePresence mode="wait">
           <motion.p
             key={agent.id}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="max-w-md text-lg text-steel-200"
+            initial={{ opacity: 0, y: 10, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -10, filter: "blur(6px)" }}
+            className="max-w-md text-lg text-steel-300"
           >
-            <span className="inline-flex items-center gap-2 font-semibold text-molten">
-              <Icon className="h-4 w-4" /> {agent.name}
-            </span>{" "}
-            {agent.role.charAt(0).toLowerCase() + agent.role.slice(1)}.
+            <span className="font-medium text-steel-100">{agent.name}</span> {agent.role.charAt(0).toLowerCase() + agent.role.slice(1)}.
           </motion.p>
         </AnimatePresence>
       </div>

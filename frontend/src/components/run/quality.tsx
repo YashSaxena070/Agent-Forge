@@ -26,12 +26,12 @@ export function QualityView({ run }: { run: Run }) {
         <div>
           <div className="flex items-center gap-2">
             <FlaskConical className="h-5 w-5 text-molten" />
-            <h3 className="font-display text-2xl font-bold">Tests</h3>
+            <h3 className="text-xl font-medium tracking-[-0.03em]">Tests</h3>
           </div>
           {t ? (
             <>
               <p className="mt-2 text-steel-200">
-                <span className={clsx("font-display text-4xl font-extrabold", t.passed ? "text-quench" : "text-heat")}>
+                <span className={clsx("text-4xl font-light tracking-[-0.04em]", t.passed ? "text-quench" : "text-heat")}>
                   <CountUp value={t.total - t.failed} />
                 </span>
                 <span className="text-steel-400"> of {t.total} passing, in a {t.runner} sandbox, {t.duration_seconds}s</span>
@@ -59,7 +59,7 @@ export function QualityView({ run }: { run: Run }) {
       <section>
         <div className="flex items-center gap-2">
           {findings.some((f) => f.severity === "high") ? <ShieldAlert className="h-5 w-5 text-heat" /> : <ShieldCheck className="h-5 w-5 text-quench" />}
-          <h3 className="font-display text-2xl font-bold">Security scan</h3>
+          <h3 className="text-xl font-medium tracking-[-0.03em]">Security scan</h3>
         </div>
         {!run.securityReport ? (
           <p className="mt-2 text-steel-400">The scan hasn't run yet.</p>
@@ -89,14 +89,14 @@ export function QualityView({ run }: { run: Run }) {
       {run.review && (run.review.strengths.length > 0 || run.review.issues.length > 0) && (
         <section className="grid gap-6 md:grid-cols-2">
           <div>
-            <h3 className="font-display text-2xl font-bold">What the reviewer liked</h3>
+            <h3 className="text-xl font-medium tracking-[-0.03em]">What the reviewer liked</h3>
             <ul className="mt-3 space-y-2 text-sm text-steel-200">
               {run.review.strengths.map((s) => <li key={s} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-quench" />{s}</li>)}
             </ul>
           </div>
           {run.review.issues.length > 0 && (
             <div>
-              <h3 className="font-display text-2xl font-bold">Worth improving</h3>
+              <h3 className="text-xl font-medium tracking-[-0.03em]">Worth improving</h3>
               <ul className="mt-3 space-y-2 text-sm text-steel-200">
                 {run.review.issues.map((s) => <li key={s} className="border-l-2 border-molten pl-3">{s}</li>)}
               </ul>
@@ -107,7 +107,7 @@ export function QualityView({ run }: { run: Run }) {
 
       {usage.length > 0 && (
         <section>
-          <h3 className="font-display text-2xl font-bold">
+          <h3 className="text-xl font-medium tracking-[-0.03em]">
             {total ? (
               <>Model usage: <CountUp value={total / 1000} decimals={1} />k tokens</>
             ) : (

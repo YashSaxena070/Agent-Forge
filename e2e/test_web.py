@@ -50,3 +50,7 @@ def test_proxy_refuses_unknown_services_and_internal_api(user: Browser) -> None:
     assert user.http.get("/api/proxy/postgres/anything").status_code == 404
     r = user.backend("GET", "/api/v1/internal/deploy-targets/00000000-0000-0000-0000-000000000000")
     assert r.status_code == 404
+    # metrics, actuator and API docs stay on the private network (Prometheus reads them directly)
+    for service, path in (("engine", "/metrics"), ("backend", "/actuator/prometheus"), ("engine", "/docs"),
+                          ("backend", "/actuator/health")):
+        assert user.http.get(f"/api/proxy/{service}{path}").status_code == 404, (service, path)

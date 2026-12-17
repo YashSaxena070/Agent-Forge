@@ -24,6 +24,7 @@ declare -A v=(
   [POSTGRES_PASSWORD]="$(token 24)"
   [ENCRYPTION_KEY]="$(rand 32)"
   [INTERNAL_API_TOKEN]="$(token 36)"
+  [GRAFANA_ADMIN_PASSWORD]="$(token 16)"
   [LLM_PROVIDER]="$provider"
   [LLM_API_KEY]="$key"
   [LLM_BASE_URL]="$base_url"

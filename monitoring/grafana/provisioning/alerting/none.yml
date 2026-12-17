@@ -1,0 +1,2 @@
+# Grafana-managed alerts are not used: Prometheus rules + Alertmanager send them (see monitoring/prometheus/alerts.yml).
+apiVersion: 1

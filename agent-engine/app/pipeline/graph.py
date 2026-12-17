@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
@@ -31,8 +32,10 @@ from app.agents import architect, developer, devops, planner, reviewer, security
 from app.agents.base import AgentContext
 from app.core.backend_client import BackendUnavailable
 from app.core.config import Settings
+from app.core.metrics import metrics, safely
 from app.deploy.docker_deployer import DeployError, DeployTarget, DockerDeployer
 from app.llm.client import LLM, UsageTrackingLLM
+from app.llm.keys import KeyService, RunLLM
 from app.pipeline.events import EventBus
 from app.pipeline.models import ArchitecturePlan, ProductSpec, ReviewReport, SecurityReport, TestReport
 from app.pipeline.workspace import Workspace
@@ -77,6 +80,7 @@ class Deps:
     sandbox: SandboxRunner
     deployer: DockerDeployer
     resolve_target: TargetResolver
+    keys: KeyService | None = None  # bring your own key: each run uses its owner's model key
 
     def workspace(self, run_id: str) -> Workspace:
         return Workspace(self.settings.workspace_dir / run_id)
@@ -91,7 +95,7 @@ class Deps:
         return AgentContext(
             run_id=run_id,
             settings=self.settings,
-            llm=UsageTrackingLLM(self.llm, record),
+            llm=UsageTrackingLLM(RunLLM(self.keys, self.db, run_id) if self.keys else self.llm, record),
             emit=emit,
             workspace=self.workspace(run_id),
         )
@@ -174,6 +178,7 @@ async def test_node(state: RunState) -> RunState:
     report = await d.sandbox.run_tests(d.workspace(state["run_id"]), stack, state["run_id"])
     await d.db.update_run(state["run_id"], test_report=report.model_dump())
     verdict = "passed" if report.passed else "failed"
+    safely(metrics().test_runs.labels(stack.name, verdict).inc)
     await d.bus.emit(
         state["run_id"],
         "tests.completed",
@@ -278,6 +283,7 @@ async def package_node(state: RunState) -> RunState:
     spec = _spec(state)
     tests = TestReport.model_validate(state["tests"]) if state.get("tests") else None
     await devops.package(deps().context(state["run_id"]), spec, get_stack(spec.stack), tests)
+    safely(metrics().fix_rounds.observe, state.get("fix_iterations", 0))
     return await _request_approval(state, None)
 
 
@@ -340,6 +346,7 @@ async def deploy_node(state: RunState) -> RunState:
     def on_progress(msg: str) -> None:
         asyncio.run_coroutine_threadsafe(d.bus.emit(state["run_id"], "deploy.progress", "devops", msg, None), loop)
 
+    started, kind = time.monotonic(), "local" if decision.get("targetId") in (None, "", "local") else "remote"
     try:
         target = await d.resolve_target(state["run_id"], decision.get("targetId"))
         await d.bus.emit(state["run_id"], "agent.started", "devops", f"Deploying to {target.name}", target.redacted())
@@ -354,9 +361,12 @@ async def deploy_node(state: RunState) -> RunState:
             on_progress,
         )
     except (DeployError, PermissionError, LookupError, BackendUnavailable) as exc:
+        safely(metrics().deploys.labels(kind, "failed").inc)
         await d.bus.emit(state["run_id"], "deploy.failed", "devops", str(exc)[:2000], None)
         return await _request_approval(state, str(exc))
 
+    safely(metrics().deploys.labels(kind, "success").inc)
+    safely(metrics().deploy_seconds.labels(kind).observe, time.monotonic() - started)
     await d.db.update_run(state["run_id"], deployment=deployment.model_dump(), status=str(RunStatus.DEPLOYED))
     await d.bus.emit(
         state["run_id"], "deploy.completed", "devops", f"Deployed: {deployment.url}", deployment.model_dump()

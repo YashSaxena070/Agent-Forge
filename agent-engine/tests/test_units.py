@@ -573,3 +573,19 @@ def test_node_stack_outline_architect_and_security(tmp_path):
     clean = Workspace(tmp_path / "c")
     clean.write("src/app.js", "db.prepare('SELECT * FROM t WHERE id = ?').get(id);\n")
     assert security.scan(clean, node).findings == []
+
+
+def test_hosted_postgres_url_gets_its_own_engine_database():
+    from app.store.dburl import resolve
+
+    neon = "postgresql://neondb_owner:p%40ss@ep-x-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    db = resolve(neon)
+    assert db.sqlalchemy_url == "postgresql+asyncpg://neondb_owner:p%40ss@ep-x-pooler.us-east-2.aws.neon.tech/agentforge_engine?ssl=require"
+    assert db.libpq_url == neon.replace("/neondb?", "/agentforge_engine?")  # psycopg keeps every libpq option
+    assert db.admin_url == neon and db.name == "agentforge_engine"
+    assert resolve("postgres://u:p@h:5432/app").sqlalchemy_url == "postgresql+asyncpg://u:p@h:5432/agentforge_engine"
+
+    explicit = resolve("postgresql+asyncpg://u:p@postgres:5432/agentforge_engine")
+    assert explicit.sqlalchemy_url.endswith("@postgres:5432/agentforge_engine") and explicit.admin_url is None
+    assert explicit.libpq_url == "postgresql://u:p@postgres:5432/agentforge_engine"
+    assert resolve("sqlite+aiosqlite:///x.db").libpq_url is None

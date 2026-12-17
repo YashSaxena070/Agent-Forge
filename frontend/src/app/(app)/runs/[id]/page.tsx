@@ -247,7 +247,7 @@ export default function RunPage({ params }: { params: { id: string } }) {
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <motion.h1 layout className="display text-5xl uppercase sm:text-6xl">{run.appName ?? "New app"}</motion.h1>
+              <motion.h1 layout className="display text-4xl sm:text-6xl">{run.appName ?? "New app"}</motion.h1>
               <StatusPill status={run.status} />
             </div>
             <p className="mt-2 line-clamp-2 max-w-3xl text-steel-300">{run.prompt}</p>
@@ -314,7 +314,7 @@ export default function RunPage({ params }: { params: { id: string } }) {
           >
             <div className="flex items-center gap-3">
               {cancelled ? <CircleStop className="h-6 w-6 text-steel-300" /> : <TriangleAlert className="h-6 w-6 text-heat" />}
-              <h2 className="display text-4xl uppercase">
+              <h2 className="display text-3xl">
                 {cancelled ? "Cancelled" : "The run stopped"} at {STAGES[stageIndex(lastActive)].label.toLowerCase()}
               </h2>
             </div>
@@ -369,7 +369,7 @@ export default function RunPage({ params }: { params: { id: string } }) {
           </div>
         </section>
         <aside className="panel h-fit p-5">
-          <h2 className="font-display text-2xl font-bold">The crew</h2>
+          <h2 className="text-xl font-medium tracking-[-0.03em]">The crew</h2>
           <p className="mb-4 text-sm text-steel-400">Who is working, and how much of the model they used.</p>
           <Crew run={run} events={events} />
         </aside>

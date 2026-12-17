@@ -41,10 +41,10 @@ class RunManager:
 
     async def _open_checkpointer(self):
         url = self.deps.settings.database_url
-        if url.startswith("postgresql"):
+        if url.startswith(("postgres", "postgresql")):
             from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-            conn = url.replace("postgresql+asyncpg://", "postgresql://", 1)
+            conn = self.deps.settings.db.libpq_url
             saver = await self._stack.enter_async_context(AsyncPostgresSaver.from_conn_string(conn))
             await saver.setup()
             return saver

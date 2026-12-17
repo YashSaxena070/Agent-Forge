@@ -45,7 +45,7 @@ export default function RegisterPage() {
   return (
     <motion.form onSubmit={submit} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
       <div>
-        <h1 className="display text-5xl uppercase">Light the forge</h1>
+        <h1 className="display text-4xl">Light the forge</h1>
         <p className="mt-2 text-steel-300">Create an account. Your first app is a sentence away.</p>
       </div>
       {error && <Alert>{error}</Alert>}
@@ -66,7 +66,7 @@ export default function RegisterPage() {
               <motion.span
                 key={i}
                 animate={{ opacity: i < score ? 1 : 0.25 }}
-                className={clsx("h-1.5 flex-1 rounded-full", score <= 1 ? "bg-heat" : score === 2 ? "bg-ember" : score === 3 ? "bg-molten" : "bg-quench")}
+                className={clsx("h-1.5 flex-1 rounded-full", !form.password ? "bg-white/40" : score <= 1 ? "bg-heat" : score === 2 ? "bg-ember" : score === 3 ? "bg-molten" : "bg-quench")}
               />
             ))}
           </div>

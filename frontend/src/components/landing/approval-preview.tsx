@@ -8,13 +8,13 @@ import { ScoreRing } from "@/components/ui";
 export function ApprovalPreview() {
   return (
     <div className="heat-border rounded-3xl">
-      <div className="rounded-3xl bg-steel-850 p-6">
+      <div className="rounded-3xl bg-steel-850 p-6 sm:p-7">
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-molten/15 text-molten">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-spark/20 text-molten">
             <Stamp className="h-5 w-5" />
           </span>
           <div>
-            <div className="font-display text-2xl font-bold">Leaf &amp; Kettle is ready</div>
+            <div className="text-xl font-medium tracking-[-0.03em]">Leaf &amp; Kettle is ready</div>
             <div className="text-sm text-steel-300">Static site, 6 pages, built in 4 minutes</div>
           </div>
         </div>
@@ -39,7 +39,7 @@ export function ApprovalPreview() {
                     whileInView={{ scaleX: 1 }}
                     viewport={{ once: true }}
                     transition={{ delay: 0.3 + i * 0.15 }}
-                    className={`h-2 w-10 origin-left rounded-full ${i === 0 ? "bg-ember" : "bg-steel-700"}`}
+                    className={`h-2 w-10 origin-left rounded-full ${i === 0 ? "bg-ember" : "bg-white/10"}`}
                   />
                 ))}
               </div>
@@ -47,11 +47,11 @@ export function ApprovalPreview() {
           </ul>
         </div>
         <div className="mt-6 flex flex-wrap gap-2">
-          <span className="inline-flex h-10 items-center gap-2 rounded-xl bg-molten px-4 text-sm font-semibold text-steel-950 shadow-glow">
+          <span className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-sm font-medium text-steel-950 shadow-pill">
             <Rocket className="h-4 w-4" /> Approve and deploy
           </span>
-          <span className="inline-flex h-10 items-center rounded-xl border border-steel-600 px-4 text-sm font-semibold text-steel-100">Request changes</span>
-          <span className="inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold text-steel-300">Keep the source</span>
+          <span className="inline-flex h-10 items-center rounded-full border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-steel-100">Request changes</span>
+          <span className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-steel-300">Keep the source</span>
         </div>
       </div>
     </div>

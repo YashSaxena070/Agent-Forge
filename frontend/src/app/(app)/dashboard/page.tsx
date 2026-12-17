@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
-import { Anvil, ExternalLink, Flame, Search, X } from "lucide-react";
+import { Anvil, ExternalLink, Search, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { HeatBar, type LineState } from "@/components/forge-line";
@@ -87,10 +87,10 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <p className="text-steel-300">Hi {me?.fullName.split(" ")[0] ?? "there"},</p>
-          <h1 className="display mt-1 text-6xl uppercase">Your apps</h1>
+          <h1 className="display mt-1 text-5xl">Your apps</h1>
         </div>
         <Link href="/apps/new">
-          <Button size="lg"><Flame className="h-4 w-4" /> New app</Button>
+          <Button size="lg"><Sparkles className="h-4 w-4" /> New app</Button>
         </Link>
       </div>
 
@@ -102,7 +102,7 @@ export default function DashboardPage() {
             { label: "waiting for you", value: waiting, color: "text-molten" },
           ].map((s) => (
             <div key={s.label} className="flex items-baseline gap-2.5">
-              <dd className={`font-display text-5xl font-extrabold leading-none ${s.color}`}><CountUp value={s.value} /></dd>
+              <dd className={`text-5xl font-light leading-none tracking-[-0.05em] ${s.color}`}><CountUp value={s.value} /></dd>
               <dt className="text-steel-300">{s.label}</dt>
             </div>
           ))}
@@ -125,10 +125,10 @@ export default function DashboardPage() {
                   onClick={() => setFilter(f.key)}
                   className={clsx(
                     "relative rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
-                    on ? "border-transparent text-steel-950" : "border-steel-600 text-steel-300 hover:border-steel-400 hover:text-steel-100",
+                    on ? "border-transparent text-steel-950" : "border-white/10 text-steel-300 hover:border-white/25 hover:text-steel-100",
                   )}
                 >
-                  {on && <motion.span layoutId="filter-pill" className="absolute inset-0 rounded-full bg-molten" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
+                  {on && <motion.span layoutId="filter-pill" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
                   <span className="relative">
                     {f.label} <span className={clsx("tabular-nums", on ? "text-steel-900/70" : "text-steel-500")}>{count}</span>
                   </span>
@@ -153,13 +153,13 @@ export default function DashboardPage() {
         <Skeleton />
       ) : runs.length === 0 ? (
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="panel relative overflow-hidden px-6 py-16 text-center">
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(50%_80%_at_50%_100%,rgba(255,138,61,0.15),transparent_70%)]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(50%_80%_at_50%_100%,rgba(124,92,255,0.2),transparent_70%)]" />
           <Anvil className="mx-auto h-12 w-12 text-steel-400" />
-          <h2 className="display mt-5 text-5xl uppercase">The anvil is cold</h2>
+          <h2 className="display mt-5 text-4xl">The anvil is cold</h2>
           <p className="mx-auto mt-3 max-w-md text-steel-300">Describe an app in a sentence or two and the crew will plan, build and test it for you.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-2">
             {IDEAS.map((idea) => (
-              <Link key={idea} href={`/apps/new?idea=${encodeURIComponent(idea)}`} className="rounded-full border border-steel-600 px-4 py-2 text-sm text-steel-200 transition hover:border-molten hover:text-molten">
+              <Link key={idea} href={`/apps/new?idea=${encodeURIComponent(idea)}`} className="rounded-full border border-white/10 bg-white/[0.02] px-4 py-2 text-sm text-steel-200 transition hover:border-molten/60 hover:text-molten">
                 {idea}
               </Link>
             ))}
@@ -187,7 +187,7 @@ export default function DashboardPage() {
                   <Spotlight hot={state === "running"} className="h-full">
                     <div className="flex h-full flex-col p-5">
                       <div className="flex items-start justify-between gap-3">
-                        <h2 className="font-display text-2xl font-bold leading-tight">{r.appName ?? "Planning"}</h2>
+                        <h2 className="text-xl font-medium leading-tight tracking-[-0.03em]">{r.appName ?? "Planning"}</h2>
                         <StatusPill status={r.status} />
                       </div>
                       <p className="mt-2 line-clamp-2 text-sm text-steel-300">{r.prompt}</p>

@@ -51,8 +51,10 @@ function unavailable(service: string) {
 
 async function handle(req: NextRequest, { params }: { params: { service: string; path: string[] } }) {
   const base = UPSTREAMS[params.service];
-  // the internal API is service-to-service only
-  if (!base || params.path.includes("internal")) return NextResponse.json({ message: "Not found" }, { status: 404 });
+  // Only the public API is forwarded: the internal API is service-to-service, and /metrics,
+  // /actuator/* and the API docs stay on the private network (Prometheus reads them directly).
+  const publicApi = params.path[0] === "api" && params.path[1] === "v1";
+  if (!base || !publicApi || params.path.includes("internal")) return NextResponse.json({ message: "Not found" }, { status: 404 });
 
   if (isPreview(params.service, params.path)) {
     if (req.method !== "GET" && req.method !== "HEAD") return NextResponse.json({ message: "Method not allowed" }, { status: 405 });

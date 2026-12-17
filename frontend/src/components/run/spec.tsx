@@ -22,7 +22,7 @@ export function SpecView({ run }: { run: Run }) {
         }}
       >
         <div className="mb-4 flex items-center justify-between text-sm text-[#9cc3ee]">
-          <span className="font-display text-xl font-bold text-[#cfe3fa]">Pages</span>
+          <span className="text-lg font-medium tracking-[-0.02em] text-[#e4ddff]">Pages</span>
           <span>{stackLabel(spec.stack)}</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -44,7 +44,7 @@ export function SpecView({ run }: { run: Run }) {
         </div>
       </div>
       <div>
-        <h3 className="font-display text-2xl font-bold">Acceptance criteria</h3>
+        <h3 className="text-xl font-medium tracking-[-0.03em]">Acceptance criteria</h3>
         <ul className="mt-3 space-y-2">
           {spec.acceptance_criteria.map((c, i) => (
             <motion.li key={c} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 + i * 0.05 }} className="flex gap-2.5 text-steel-200">

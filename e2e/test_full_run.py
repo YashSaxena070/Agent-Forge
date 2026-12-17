@@ -18,7 +18,7 @@ import zipfile
 import httpx
 import pytest
 
-from conftest import Browser
+from conftest import Browser, ensure_model_key
 
 pytestmark = pytest.mark.skipif(os.environ.get("E2E_REAL_RUN") != "1", reason="set E2E_REAL_RUN=1 to spend LLM quota")
 
@@ -92,6 +92,7 @@ def _preview_in_browser(user: Browser, rid: str, app_name: str) -> None:
 
 
 def test_full_run_build_review_deploy_and_stop(user: Browser, org: dict, project: dict) -> None:
+    ensure_model_key(user)
     run = user.data(
         user.engine("POST", "/api/v1/runs", json={"prompt": PROMPT, "organizationId": org["id"], "projectId": project["id"]}),
         201,

@@ -138,9 +138,9 @@ export function ForgeDemo() {
   const caption = state === "waiting" ? "your turn" : state === "running" ? (fixing ? "repairing" : "working") : undefined;
 
   return (
-    <div className="panel relative overflow-hidden p-5 sm:p-6">
-      <div className="flex items-start gap-3 rounded-xl border border-steel-600 bg-steel-950/70 px-4 py-3">
-        <span className="mt-0.5 text-sm font-semibold text-molten">You</span>
+    <div className="relative overflow-hidden p-5 sm:p-7">
+      <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/50 px-4 py-3.5">
+        <span className="mt-0.5 font-mono text-[12px] uppercase tracking-[0.14em] text-molten">you</span>
         <p className="min-h-[2.75rem] text-[15px] leading-snug text-steel-100">
           {typed}
           {typed.length < script.prompt.length && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-molten" />}
@@ -164,10 +164,10 @@ export function ForgeDemo() {
                 transition={{ type: "spring", stiffness: 300, damping: 30 }}
                 className="flex items-center gap-2.5 text-sm"
               >
-                <span className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-md", l.agent === "user" ? "bg-molten/15 text-molten" : "bg-steel-700 text-steel-200")}>
+                <span className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-md", l.agent === "user" ? "bg-spark/20 text-molten" : "bg-white/[0.06] text-steel-200")}>
                   <Icon className="h-3.5 w-3.5" />
                 </span>
-                <span className="font-semibold text-steel-100">{agent.name}</span>
+                <span className="font-medium text-steel-100">{agent.name}</span>
                 <span className="truncate text-steel-300">{l.text}</span>
               </motion.li>
             );
@@ -178,14 +178,14 @@ export function ForgeDemo() {
       <AnimatePresence>
         {live && (
           <motion.div
-            initial={{ opacity: 0, y: 12, backgroundColor: "rgba(255,194,75,0.25)", borderColor: "rgba(255,194,75,0.8)" }}
+            initial={{ opacity: 0, y: 12, backgroundColor: "rgba(124,92,255,0.25)", borderColor: "rgba(180,160,255,0.8)" }}
             animate={{ opacity: 1, y: 0, backgroundColor: "rgba(95,227,216,0.08)", borderColor: "rgba(95,227,216,0.45)" }}
             exit={{ opacity: 0 }}
             transition={{ duration: 1.4, ease: "easeOut" }}
-            className="mt-3 flex items-center justify-between rounded-xl border px-4 py-2.5 text-sm"
+            className="mt-3 flex items-center justify-between rounded-2xl border px-4 py-2.5 text-sm"
           >
             <span className="text-steel-200">
-              <span className="font-semibold text-quench">Live</span> at <span className="font-mono text-[13px] text-steel-100">http://{script.host}</span>
+              <span className="font-medium text-quench">Live</span> at <span className="font-mono text-[13px] text-steel-100">http://{script.host}</span>
             </span>
             <ExternalLink className="h-4 w-4 text-quench" />
           </motion.div>

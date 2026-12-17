@@ -40,8 +40,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
 
     # ── Storage ────────────────────────────────────────────────────────────
-    # SQLAlchemy URL. Use postgresql+asyncpg://user:pass@host:5432/db in production.
+    # SQLAlchemy URL (postgresql+asyncpg://user:pass@host:5432/db), or a hosted provider's plain URL
+    # (postgresql://...?sslmode=require, e.g. Neon): the engine then uses its own database on that server.
     database_url: str = "sqlite+aiosqlite:///./data/engine.db"
+    engine_database_name: str = "agentforge_engine"
     workspace_dir: Path = Path("./data/workspaces")
 
     # ── Identity (Spring Boot backend owns users, orgs, projects) ─────────
@@ -59,6 +61,17 @@ class Settings(BaseSettings):
     )
 
     # ── LLM ────────────────────────────────────────────────────────────────
+    # Whose API key pays for the model calls:
+    #   user   = every user adds their own provider and key in Settings (bring your own key);
+    #            a build cannot start until they have. The LLM_* keys below are not used for runs.
+    #   either = the user's key when they saved one, otherwise the server's LLM_* key.
+    #   server = the server's LLM_* key for everyone (single-user installs).
+    llm_key_source: Literal["user", "either", "server"] = "user"
+    # Encrypts the users' saved API keys. Empty = derived from INTERNAL_API_TOKEN.
+    llm_keys_secret: str = ""
+    # Let users point at their own endpoint (Ollama on their machine). Off by default: the engine
+    # would call whatever URL a user types, including addresses inside your network.
+    llm_allow_custom_endpoints: bool = False
     # Optional second provider for the short planning steps (spec and file plan), so a fast model
     # can plan while the main model writes the code. Falls back to the main model if it fails.
     llm_planning_provider: LLMProvider | None = Field(
@@ -132,6 +145,11 @@ class Settings(BaseSettings):
     deploy_port_range_start: int = 8100
     deploy_port_range_end: int = 8199
     deploy_health_timeout_seconds: int = 90
+    # how often the engine checks that deployed apps still answer (agentforge_app_up); 0 turns it off
+    app_probe_interval_seconds: int = Field(default=60, ge=0)
+    # who sees the platform part of the Monitoring page (server, services, LLM providers): comma-separated
+    # emails. Empty = every signed-in user (fine for a private install; set it on a shared server).
+    monitoring_admin_emails: str = ""
     local_docker_public_host: str = "localhost"
     allow_local_deploy: bool = Field(
         default=True,
@@ -165,12 +183,18 @@ class Settings(BaseSettings):
         """These settings, with the LLM part switched to the planning provider and its own defaults."""
         provider = self.llm_planning_provider
         assert provider, "no planning provider configured"
+        return self.with_llm(provider, self.llm_planning_api_key, self.llm_planning_model)
+
+    def with_llm(
+        self, provider: str, api_key: str | None, model: str | None = None, base_url: str | None = None
+    ) -> Settings:
+        """These settings with a different provider, key and model (and that provider's defaults)."""
         defaults = PROVIDER_DEFAULTS.get(provider, {})
         llm = {
             "llm_provider": provider,
-            "llm_api_key": self.llm_planning_api_key,
-            "llm_model": self.llm_planning_model,
-            "llm_base_url": None,
+            "llm_api_key": api_key,
+            "llm_model": model or None,
+            "llm_base_url": base_url or None,
             "llm_fallback_models": None,
             "llm_max_request_tokens": None,
             "llm_tokens_per_minute": None,
@@ -226,6 +250,12 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def db(self):
+        from app.store.dburl import resolve
+
+        return resolve(self.database_url, self.engine_database_name)
 
 
 @lru_cache

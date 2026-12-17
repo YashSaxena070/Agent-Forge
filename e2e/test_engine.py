@@ -85,3 +85,17 @@ def test_preview_links_need_a_valid_signature(anon: Browser) -> None:
 def test_proxy_reports_json_for_engine_errors(user: Browser) -> None:
     r = user.engine("POST", f"/api/v1/runs/{uuid.uuid4()}/cancel")
     assert r.status_code == 404 and r.json()["detail"]
+
+
+def test_builds_wait_for_the_users_own_model_key(user: Browser) -> None:
+    """Bring your own key: with LLM_KEY_SOURCE=user (the default) nothing starts without one."""
+    status = user.data(user.engine("GET", "/api/v1/llm-keys"))
+    if status["source"] != "user":
+        pytest.skip("this server lends its own key (LLM_KEY_SOURCE)")
+    assert status["ready"] is False and status["main"] is None
+    assert {p["id"] for p in status["providers"]} >= {"gemini", "groq", "nvidia"}
+    r = user.engine("POST", "/api/v1/runs", json={"prompt": "A website for my tea cafe with a menu"})
+    assert r.status_code == 412 and "API key" in r.json()["detail"]
+    r = user.engine("PUT", "/api/v1/llm-keys/main", json={"provider": "groq", "apiKey": "gsk_not_a_real_key_000000"})
+    assert r.status_code == 422  # the provider refuses it, so nothing is saved
+    assert user.data(user.engine("GET", "/api/v1/llm-keys"))["main"] is None

@@ -4,14 +4,17 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { FlaskConical, HardDrive, MessageSquareText, PackageOpen, Plug, Rocket, Server, ShieldCheck, Stamp, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import { Alert, Button, ScoreRing } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { DeployTarget, Run, SystemInfo } from "@/lib/types";
 
 type Mode = "deploy" | "revise";
 
-export function ApprovalPanel({ run, deployError, onDone }: { run: Run; deployError?: string | null; onDone: () => void }) {
+type ApprovalProps = { run: Run; deployError?: string | null; onDone: () => void };
+
+// forwardRef: the run page shows this inside AnimatePresence mode="popLayout", which measures its child through a ref.
+export const ApprovalPanel = forwardRef<HTMLElement, ApprovalProps>(function ApprovalPanel({ run, deployError, onDone }, ref) {
   const [targets, setTargets] = useState<DeployTarget[]>([]);
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [targetId, setTargetId] = useState<string>("local");
@@ -70,6 +73,7 @@ export function ApprovalPanel({ run, deployError, onDone }: { run: Run; deployEr
 
   return (
     <motion.section
+      ref={ref}
       initial={{ opacity: 0, y: 24, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 160, damping: 20 }}
@@ -86,7 +90,7 @@ export function ApprovalPanel({ run, deployError, onDone }: { run: Run; deployEr
             <Stamp className="h-6 w-6" />
           </motion.span>
           <div>
-            <h2 className="display text-4xl uppercase">Your turn</h2>
+            <h2 className="display text-3xl">Your turn</h2>
             <p className="text-steel-300">The release passed every gate. Look it over, then decide what happens next.</p>
           </div>
         </div>
@@ -103,7 +107,7 @@ export function ApprovalPanel({ run, deployError, onDone }: { run: Run; deployEr
               {findings.length === 0 ? (
                 <span className="text-steel-100">No security findings</span>
               ) : (
-                <span><b className="text-steel-100">{findings.length} security notes</b> <span className="text-steel-300">{blocking ? `, ${blocking} blocking` : ", none blocking"}</span></span>
+                <span><b className="text-steel-100">{findings.length} security {findings.length === 1 ? "note" : "notes"}</b><span className="text-steel-300">{blocking ? `, ${blocking} blocking` : ", none blocking"}</span></span>
               )}
             </li>
             <li className="flex items-center gap-2.5 sm:col-span-2 text-steel-300">
@@ -182,4 +186,4 @@ export function ApprovalPanel({ run, deployError, onDone }: { run: Run; deployEr
       </div>
     </motion.section>
   );
-}
+});

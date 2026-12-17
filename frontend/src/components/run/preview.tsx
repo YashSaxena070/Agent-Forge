@@ -71,7 +71,7 @@ export function PreviewView({ runId, version }: { runId: string; version: number
                 device === d.key ? "text-steel-950" : "text-steel-300 hover:text-steel-100",
               )}
             >
-              {device === d.key && <motion.span layoutId="device-pill" className="absolute inset-0 rounded-lg bg-molten" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
+              {device === d.key && <motion.span layoutId="device-pill" className="absolute inset-0 rounded-lg bg-white" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
               <d.icon className="relative h-3.5 w-3.5" />
               <span className="relative hidden sm:inline">{d.label}</span>
             </button>
@@ -90,7 +90,7 @@ export function PreviewView({ runId, version }: { runId: string; version: number
         </div>
       </div>
 
-      <div className="flex justify-center overflow-hidden rounded-2xl border border-steel-700 bg-[radial-gradient(circle_at_50%_0%,rgba(255,194,75,0.06),transparent_60%)] bg-steel-950/70 p-3 sm:p-5">
+      <div className="flex justify-center overflow-hidden rounded-2xl border border-steel-700 bg-[radial-gradient(circle_at_50%_0%,rgba(124,92,255,0.08),transparent_60%)] bg-steel-950/70 p-3 sm:p-5">
         <motion.div
           layout
           transition={{ type: "spring", stiffness: 160, damping: 24 }}

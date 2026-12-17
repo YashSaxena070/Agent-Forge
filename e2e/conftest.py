@@ -132,6 +132,22 @@ def anon() -> Iterator[Browser]:
     b.close()
 
 
+def ensure_model_key(user: Browser) -> None:
+    """Bring your own key: a user needs a model key before a build starts.
+
+    Saves E2E_LLM_PROVIDER / E2E_LLM_API_KEY (optional E2E_LLM_MODEL) for this user, or skips the test
+    when the server has no key to lend (LLM_KEY_SOURCE=either/server) and none is given.
+    """
+    status = user.engine("GET", "/api/v1/llm-keys").json()
+    if status.get("ready"):
+        return
+    provider, key = os.environ.get("E2E_LLM_PROVIDER"), os.environ.get("E2E_LLM_API_KEY")
+    if not (provider and key):
+        pytest.skip("set E2E_LLM_PROVIDER and E2E_LLM_API_KEY to start builds with your own key")
+    body = {"provider": provider, "apiKey": key, "model": os.environ.get("E2E_LLM_MODEL") or None}
+    user.data(user.engine("PUT", "/api/v1/llm-keys/main", json=body))
+
+
 @pytest.fixture
 def org(user: Browser) -> dict:
     return user.data(user.backend("POST", "/api/v1/organizations", json={"name": f"E2E Org {uuid.uuid4().hex[:6]}"}))

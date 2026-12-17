@@ -1,5 +1,7 @@
+# Alert rules. A rule "fires" when its expression stays true for the `for` time; Alertmanager
+# then sends it to Telegram/email, and sends "resolved" when it is fine again.
 groups:
-  - name: agentforge
+  - name: services
     rules:
       - alert: ServiceDown
         expr: up == 0
@@ -7,9 +9,96 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: "{{ $labels.job }} is down"
+          description: "Prometheus cannot reach {{ $labels.job }} ({{ $labels.instance }}) for 2 minutes."
       - alert: EngineHighErrorRate
-        expr: sum(rate(agentforge_http_request_seconds_count{status=~"5.."}[5m])) / sum(rate(agentforge_http_request_seconds_count[5m])) > 0.05
+        expr: |
+          sum(rate(agentforge_http_request_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(agentforge_http_request_seconds_count[5m])) > 0.05
         for: 10m
         labels: {severity: warning}
         annotations:
           summary: "More than 5% of engine requests are failing"
+      - alert: BackendHighErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="backend",status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="backend"}[5m])) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 5% of backend requests are failing"
+      - alert: BackendSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="backend",uri!~"/actuator.*"}[5m]))) > 2
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Backend p95 response time is over 2 s"
+
+  - name: pipeline
+    rules:
+      - alert: RunsFailing
+        expr: increase(agentforge_run_status_total{status="failed"}[1h]) >= 3
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} runs failed in the last hour"
+          description: "Open a failed run in AgentForge to see why (often the LLM provider)."
+      - alert: LLMCallsFailing
+        expr: |
+          sum(rate(agentforge_llm_calls_total{outcome!="ok"}[15m]))
+            / sum(rate(agentforge_llm_calls_total[15m])) > 0.3
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Over 30% of LLM calls fail (quota, overload or timeouts)"
+          description: "Run: docker compose exec engine python -m app.llm.check"
+      - alert: LLMTimeouts
+        expr: sum by (model) (increase(agentforge_llm_calls_total{outcome="timeout"}[30m])) >= 3
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.model }} timed out {{ $value | printf \"%.0f\" }} times in 30 minutes"
+      - alert: RunStuck
+        expr: max(agentforge_runs_active) > 0 and sum(increase(agentforge_run_status_total[45m])) == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "A run has not changed stage for 45 minutes"
+
+  - name: deployed-apps
+    rules:
+      - alert: DeployedAppDown
+        expr: agentforge_app_up == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: "Deployed app {{ $labels.app }} is down"
+          description: "{{ $labels.url }} has not answered its health check for 3 minutes."
+      - alert: DeploysFailing
+        expr: increase(agentforge_deploys_total{result="failed"}[1h]) >= 2
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} deployments failed in the last hour"
+
+  - name: server
+    rules:
+      - alert: DiskAlmostFull
+        # one alert per disk (a disk can be mounted in several places)
+        expr: |
+          max by (device) (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|rootfs|fuse.*|nsfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|rootfs|fuse.*|nsfs"}) > 0.85
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Disk {{ $labels.device }} is {{ $value | humanizePercentage }} full"
+          description: "Free space with: docker image prune -a (old app images) and docker builder prune."
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Less than 10% of memory is free"
+      - alert: CpuBusy
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU has been over 90% busy for 15 minutes"

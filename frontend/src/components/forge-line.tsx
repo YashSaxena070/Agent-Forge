@@ -62,10 +62,10 @@ export function ForgeLine({
     <div ref={scroller} className="scrollbar-thin -mx-2 overflow-x-auto px-2 pb-1 pt-14">
       <div className={clsx("relative", size === "lg" ? "min-w-[680px]" : "min-w-[560px]")}>
         {/* track */}
-        <div className="absolute h-[3px] rounded-full bg-steel-700" style={{ top: node / 2 - 1.5, left: `${50 / n}%`, right: `${50 / n}%` }}>
+        <div className="absolute h-[3px] rounded-full bg-white/[0.08]" style={{ top: node / 2 - 1.5, left: `${50 / n}%`, right: `${50 / n}%` }}>
           <motion.div
             className="relative h-full rounded-full"
-            style={{ background: "linear-gradient(90deg, #1f8f8a, #5fe3d8 55%, #ffc24b 85%, #ff8a3d)" }}
+            style={{ background: "linear-gradient(90deg, #1f8f8a, #5fe3d8 55%, #b4a0ff 82%, #ff8a3d)" }}
             initial={{ width: 0 }}
             animate={{ width: `${progress * 100}%` }}
             transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 60, damping: 18 }}
@@ -99,7 +99,7 @@ export function ForgeLine({
                   className="animate-dash"
                 />
               </svg>
-              <span className="absolute left-1/2 top-[-14px] flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-steel-900 px-2 text-[11px] font-semibold text-ember">
+              <span className="absolute left-1/2 top-[-14px] flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-steel-950 px-2 text-[11px] font-medium text-ember">
                 <RotateCcw className="h-3 w-3 animate-spin [animation-direction:reverse] [animation-duration:2s]" /> {fixLabel}
               </span>
             </motion.div>
@@ -131,7 +131,7 @@ export function ForgeLine({
                         SPARKS.map((s, k) => (
                           <span
                             key={k}
-                            className="absolute bottom-[70%] animate-rise rounded-full bg-whitehot shadow-[0_0_6px_2px_rgba(255,194,75,0.8)]"
+                            className="absolute bottom-[70%] animate-rise rounded-full bg-whitehot shadow-[0_0_6px_2px_rgba(180,160,255,0.85)]"
                             style={{ left: `${s.left}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s` }}
                           />
                         ))}
@@ -146,7 +146,7 @@ export function ForgeLine({
                       waiting && "border-molten bg-steel-850 text-molten",
                       failed && "border-heat bg-heat/20 text-heat",
                       paused && "border-dashed border-steel-300 bg-steel-800 text-steel-200",
-                      !done && !current && "border-steel-600 bg-steel-900 text-steel-400",
+                      !done && !current && "border-white/10 bg-steel-900 text-steel-400",
                     )}
                   >
                     <Icon className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} strokeWidth={2.2} />
@@ -166,7 +166,7 @@ export function ForgeLine({
                 </motion.div>
                 <span
                   className={clsx(
-                    "mt-2.5 text-center text-[13px] font-semibold transition-colors",
+                    "mt-2.5 text-center text-[13px] font-medium transition-colors",
                     current ? (failed ? "text-heat" : "text-steel-100") : done ? "text-steel-200" : "text-steel-400",
                   )}
                 >
@@ -199,10 +199,10 @@ export function HeatBar({ active, state }: { active: number; state: LineState })
             className={clsx(
               "h-1.5 flex-1 rounded-full",
               done && "bg-quench/80",
-              current && state === "running" && "animate-shimmer bg-[linear-gradient(90deg,#ff8a3d,#fff1c7,#ff8a3d)] bg-[length:200%_100%]",
+              current && state === "running" && "animate-shimmer bg-[linear-gradient(90deg,#ff8a3d,#ffe1cc,#ff8a3d)] bg-[length:200%_100%]",
               current && state === "waiting" && "animate-heat-pulse bg-molten",
               current && state === "failed" && "bg-heat",
-              !done && !current && "bg-steel-700",
+              !done && !current && "bg-white/[0.08]",
             )}
           />
         );

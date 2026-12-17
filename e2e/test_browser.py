@@ -13,7 +13,7 @@ import uuid
 
 import pytest
 
-from conftest import PASSWORD, Browser
+from conftest import PASSWORD, Browser, ensure_model_key
 from ui import browser_page, shot
 
 
@@ -69,6 +69,7 @@ def test_register_and_visit_every_page() -> None:
 
 @pytest.mark.skipif(os.environ.get("E2E_NO_LLM") == "1", reason="starts a run, which calls the LLM")
 def test_cancel_filter_and_delete_a_run_through_the_ui(user: Browser) -> None:
+    ensure_model_key(user)
     with browser_page(user) as (page, problems):
         page.goto("/dashboard")
         _hydrated(page)

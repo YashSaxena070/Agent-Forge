@@ -2,10 +2,12 @@
 
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
-import { Briefcase, CalendarCheck, Coffee, Flame } from "lucide-react";
+import { Briefcase, CalendarCheck, Coffee, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Embers } from "@/components/embers";
+import { DotField } from "@/components/dot-field";
+import { KeyGate, useModelKeys } from "@/components/model-keys";
 import { Alert, Button } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { AGENTS, CREW } from "@/lib/agents";
@@ -46,7 +48,7 @@ function Assembling({ step }: { step: number }) {
   const messages = ["Creating the project", "Briefing the crew", "Lighting the forge"];
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 grid place-items-center bg-steel-950/90 backdrop-blur-md">
-      <Embers density={90} />
+      <DotField gap={20} className="[mask-image:radial-gradient(60%_55%_at_50%_45%,black,transparent)] opacity-70" />
       <div className="relative z-10 text-center">
         <div className="flex justify-center gap-3">
           {CREW.map((id, i) => {
@@ -65,7 +67,7 @@ function Assembling({ step }: { step: number }) {
           })}
         </div>
         <AnimatePresence mode="wait">
-          <motion.p key={step} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="display mt-10 text-5xl uppercase">
+          <motion.p key={step} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="display mt-10 text-4xl">
             {messages[Math.min(step, messages.length - 1)]}
           </motion.p>
         </AnimatePresence>
@@ -83,6 +85,8 @@ function NewApp() {
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(-1);
+  const { keys, setKeys, reload: reloadKeys } = useModelKeys();
+  const needsKey = keys !== null && !keys.ready;
 
   useEffect(() => {
     const idea = params.get("idea");
@@ -91,7 +95,7 @@ function NewApp() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!org) return;
+    if (!org || needsKey) return;
     setError(null);
     setStep(0);
     try {
@@ -111,6 +115,7 @@ function NewApp() {
       router.push(`/runs/${run.id}`);
     } catch (err) {
       setStep(-1);
+      if (err instanceof ApiError && err.status === 412) void reloadKeys(); // key removed meanwhile: ask again
       setError(err instanceof Error ? err.message : "Could not start the build");
     }
   }
@@ -120,12 +125,25 @@ function NewApp() {
       <AnimatePresence>{step >= 0 && <Assembling step={step} />}</AnimatePresence>
       <div className="grid gap-10 lg:grid-cols-[1fr_280px]">
         <div>
-          <h1 className="display text-6xl uppercase">What are we building?</h1>
+          <h1 className="display text-5xl">What are we building?</h1>
           <p className="mt-3 max-w-xl text-steel-300">
             Describe it like you would to a freelancer. The crew plans it, builds it, tests it and asks you before anything goes live.
           </p>
 
-          <form onSubmit={submit} className="mt-8 space-y-6">
+          {needsKey && keys && (
+            <div className="mt-8">
+              <KeyGate keys={keys} onSaved={(next) => { setKeys(next); setError(null); }} />
+            </div>
+          )}
+          {keys?.main && (
+            <p className="mt-6 flex items-center gap-2 text-sm text-steel-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-quench shadow-[0_0_8px_#5fe3d8]" />
+              Building with {keys.main.providerName} · <span className="font-mono text-xs">{keys.main.model}</span>
+              <Link href="/settings" className="text-molten hover:text-whitehot">Change</Link>
+            </p>
+          )}
+
+          <form onSubmit={submit} className={clsx("space-y-6", keys?.main ? "mt-4" : "mt-8", needsKey && "pointer-events-none opacity-40")}>
             {error && <Alert>{error}</Alert>}
             <div className={clsx("heat-border rounded-3xl transition", !focused && "is-idle")}>
               <div className="rounded-3xl bg-steel-850 p-5 sm:p-6">
@@ -140,7 +158,7 @@ function NewApp() {
                   onFocus={() => setFocused(true)}
                   onBlur={() => setFocused(false)}
                   placeholder="Name your app"
-                  className="w-full bg-transparent font-display text-4xl font-bold text-steel-100 outline-none placeholder:text-steel-500"
+                  className="w-full bg-transparent text-3xl font-normal tracking-[-0.04em] text-steel-100 outline-none placeholder:text-steel-500"
                 />
                 <label htmlFor="prompt" className="sr-only">Description</label>
                 <textarea
@@ -158,15 +176,15 @@ function NewApp() {
                 />
                 <div className="flex items-center justify-between border-t hairline pt-4">
                   <span className={clsx("text-xs", prompt.length > 3800 ? "text-molten" : "text-steel-400")}>{prompt.length} / 4000</span>
-                  <Button type="submit" size="lg" disabled={!name.trim() || prompt.trim().length < 10}>
-                    <Flame className="h-4 w-4" /> Build it
+                  <Button type="submit" size="lg" disabled={needsKey || !name.trim() || prompt.trim().length < 10}>
+                    <Sparkles className="h-4 w-4" /> Build it
                   </Button>
                 </div>
               </div>
             </div>
           </form>
 
-          <h2 className="mt-12 font-display text-2xl font-bold">Or start from an example</h2>
+          <h2 className="mt-12 text-xl font-medium tracking-[-0.03em]">Or start from an example</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {EXAMPLES.map((ex) => (
               <motion.button
@@ -179,10 +197,10 @@ function NewApp() {
                   setPrompt(ex.prompt);
                   document.getElementById("prompt")?.focus();
                 }}
-                className="rounded-2xl border border-steel-700 bg-steel-850/70 p-4 text-left transition hover:border-molten/60"
+                className="flex flex-col items-start justify-start rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-left transition hover:border-molten/50 hover:bg-white/[0.04]"
               >
                 <ex.icon className="h-5 w-5 text-molten" />
-                <div className="mt-3 font-semibold">{ex.name}</div>
+                <div className="mt-3 font-medium">{ex.name}</div>
                 <div className="text-sm text-steel-400">{ex.blurb}</div>
               </motion.button>
             ))}
@@ -190,11 +208,11 @@ function NewApp() {
         </div>
 
         <aside className="lg:pt-24">
-          <h2 className="font-display text-xl font-bold">A good brief has</h2>
+          <h2 className="text-lg font-medium tracking-[-0.02em]">A good brief has</h2>
           <dl className="mt-4 space-y-4">
             {TIPS.map(([t, d]) => (
-              <div key={t} className="border-l-2 border-steel-600 pl-4">
-                <dt className="font-semibold text-steel-100">{t}</dt>
+              <div key={t} className="border-l border-white/10 pl-4">
+                <dt className="font-medium text-steel-100">{t}</dt>
                 <dd className="text-sm text-steel-300">{d}</dd>
               </div>
             ))}

@@ -51,6 +51,15 @@ async def _owned_run(request: Request, run_id: str, principal: Principal) -> Run
     return run
 
 
+NO_KEY = "Add your model API key in Settings before starting a build."
+
+
+async def _require_key(svc, principal: Principal) -> None:
+    """Bring your own key: no build starts until its owner has a model key (or the server lends one)."""
+    if svc.deps.keys and not await svc.deps.keys.ready(principal.user_id):
+        raise HTTPException(status.HTTP_412_PRECONDITION_FAILED, NO_KEY)
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_run(body: CreateRun, request: Request, principal: Principal = Depends(get_principal)) -> dict:
     svc = _svc(request)
@@ -64,6 +73,7 @@ async def create_run(body: CreateRun, request: Request, principal: Principal = D
         except BackendUnavailable as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
 
+    await _require_key(svc, principal)
     mine = await svc.db.list_runs(principal.user_id, limit=50)
     active = [r for r in mine if r.status in {str(s) for s in ACTIVE}]
     if len(active) >= svc.settings.max_active_runs_per_user:
@@ -206,6 +216,7 @@ async def retry(run_id: str, request: Request, body: Retry | None = None, princi
     run = await _owned_run(request, run_id, principal)
     if run.status not in (RunStatus.FAILED, RunStatus.CANCELLED) or svc.manager.is_running(run_id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only failed or cancelled runs can be retried")
+    await _require_key(svc, principal)
     try:
         await svc.manager.retry(run_id, body.hint if body else None)
     except RuntimeError as exc:

@@ -39,6 +39,17 @@ look at the files and quality report, then **Approve & deploy**. The app comes u
 
 Linux/macOS: `./scripts/setup.sh && docker compose up -d --build`.
 
+### Bring your own API key
+
+Every user connects their own model account: after signing up, **Settings → Model and API key** lets
+them pick a provider, paste their key and optionally choose the model and a second, fast model for
+planning. The engine checks the key before saving it, stores it encrypted (AES-256-GCM, bound to the
+user) and never sends it back to the browser. Until a key is saved, the New app page asks for one and
+no build can start. Each run calls the model with its owner's key, so quotas and costs stay with the user.
+
+`LLM_KEY_SOURCE` decides this: `user` (default) as above, `either` to lend the server's `LLM_*` key to
+users who have not added their own, or `server` to use only the server's key (a private install).
+
 ### Free LLM options
 
 | Provider | Cost | Setup |
@@ -160,8 +171,30 @@ cd frontend && npm install && npm run dev                # :3000
 The system tests need Python with `pip install -r e2e/requirements.txt`; the browser tests also need
 `pip install playwright && playwright install chromium` and skip without it.
 
-Monitoring (optional): `docker compose --profile monitoring up -d`, then Prometheus at :9090 and
-Grafana at :3001.
+## Monitoring
+
+**Built in: the Monitoring page** (left menu). Nothing extra to install or pay for:
+
+* **Your builds:** runs per day by outcome, success rate, median build time (prompt to ready for
+  approval), time per stage, how often tests pass first time, model calls and tokens per agent.
+  Read from the database, so history survives restarts (24 hours to 90 days).
+* **Your deployed apps:** up or down, for how long, and response time. The engine checks each app's
+  health URL every minute (`APP_PROBE_INTERVAL_SECONDS`, 0 turns it off).
+* **Platform** (only for `MONITORING_ADMIN_EMAILS`; empty = every signed-in user, fine for a private
+  install): engine, backend and database up with their latency, the server's CPU load, memory and
+  disk, and each LLM model's success rate, median call time and failures (timeouts, overload, quota)
+  since the engine started.
+
+**Optional, for long-term charts and alerts:** the engine also exposes Prometheus metrics at
+`/metrics` (private network only, never through the web proxy). Two free ways to use them:
+
+| Profile (`COMPOSE_PROFILES`) | What runs | Where you look |
+|---|---|---|
+| `monitoring` | Prometheus, Grafana (open source), Alertmanager, node-exporter on this machine | Grafana at 127.0.0.1:3001 (`admin` / `GRAFANA_ADMIN_PASSWORD`), alerts to Telegram (`ALERT_TELEGRAM_*`) or email (`ALERT_EMAIL_*`, `ALERT_SMTP_*`) |
+| `grafana-cloud` | one Grafana Alloy agent, nothing stored here | Grafana Cloud's free plan (`GRAFANA_CLOUD_PROMETHEUS_URL`, `_USER`, `GRAFANA_CLOUD_API_KEY`); import `monitoring/grafana/dashboards/agentforge.json` |
+
+Alert rules: [monitoring/prometheus/alerts.yml](monitoring/prometheus/alerts.yml) (service down, error
+rates, runs failing or stuck, LLM failures and timeouts, deployed app down, disk, memory, CPU).
 
 ## Layout
 

@@ -28,6 +28,7 @@ from tenacity import (
 
 from app.core.config import Settings
 from app.core.logging import get_logger
+from app.core.metrics import metrics, safely
 
 log = get_logger(__name__)
 
@@ -396,6 +397,7 @@ class ChatLLM:
                 )
             except Exception as exc:
                 kind = classify_exception(exc)
+                safely(metrics().llm_call, s.llm_provider, name, agent, kind)
                 if kind == "too_large":
                     raise LLMError(
                         f"{agent}: {provider} rejected a {prompt_tokens}+{answer_tokens}-token request as too "
@@ -416,6 +418,8 @@ class ChatLLM:
                     log.warning("llm.fallback", agent=agent, model=name, reason=kind, next_model=order[index + 1])
                 continue
             usage = getattr(result, "usage_metadata", None) or {}
+            content = _text(result.content)
+            self._record(name, agent, content, seconds, usage)
             log.info(
                 "llm.call",
                 agent=agent,
@@ -424,17 +428,18 @@ class ChatLLM:
                 input_tokens=usage.get("input_tokens"),
                 output_tokens=usage.get("output_tokens"),
             )
-            content = _text(result.content)
             if not content.strip() and _reasoning_model(name):
                 # the model spent the whole answer budget thinking: ask once more with less reasoning
                 log.warning("llm.empty_answer", agent=agent, model=name, output_tokens=usage.get("output_tokens"))
                 try:
-                    result, _ = await self._invoke(
+                    result, retry_seconds = await self._invoke(
                         name, messages, prompt_tokens, answer_tokens, 1, reasoning_effort="low"
                     )
                     content = _text(result.content)
                     usage = getattr(result, "usage_metadata", None) or {}
+                    self._record(name, agent, content, retry_seconds, usage)
                 except Exception as exc:  # noqa: BLE001 - judged below like an empty answer
+                    safely(metrics().llm_call, self.settings.llm_provider, name, agent, classify_exception(exc))
                     log.warning("llm.empty_retry_failed", agent=agent, model=name, error=str(exc)[:200])
             if not content.strip():
                 failures.append((name, "empty", LLMError(f"{agent}: model {name} returned an empty response")))
@@ -448,6 +453,18 @@ class ChatLLM:
                 "output_tokens": usage.get("output_tokens", 0) or 0,
             }
         raise LLMError(f"{agent}: " + explain_failures(s.llm_provider, failures)) from failures[-1][2]
+
+    def _record(self, name: str, agent: str, content: str, seconds: float, usage: dict) -> None:
+        safely(
+            metrics().llm_call,
+            self.settings.llm_provider,
+            name,
+            agent,
+            "ok" if content.strip() else "empty",
+            seconds,
+            usage.get("input_tokens"),
+            usage.get("output_tokens"),
+        )
 
     async def _invoke(
         self,
@@ -472,6 +489,7 @@ class ChatLLM:
 
         def note(state: object) -> None:
             exc = state.outcome.exception() if state.outcome else None  # type: ignore[attr-defined]
+            safely(metrics().llm_retries.labels(name, classify_exception(exc) if exc else "?").inc)
             log.warning(
                 "llm.retry",
                 model=name,
@@ -545,6 +563,7 @@ class LazyChatLLM:
             try:
                 return await self._get_planning().complete_with_usage(system, user, agent=agent, max_tokens=max_tokens)
             except Exception as exc:  # noqa: BLE001 - any failure here: let the main model plan instead
+                safely(metrics().llm_planning_fallbacks.labels(agent).inc)
                 log.warning(
                     "llm.planning_fallback",
                     agent=agent,

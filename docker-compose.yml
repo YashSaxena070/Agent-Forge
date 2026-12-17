@@ -14,12 +14,15 @@ x-hardened: &hardened
   security_opt: ["no-new-privileges:true"]
 
 services:
+  # Local database, only with COMPOSE_PROFILES=local-db (setup's default). With a hosted Postgres
+  # (Neon, Supabase, RDS...) set DATABASE_URL instead and leave local-db out: nothing runs here.
   postgres:
     image: postgres:16-alpine
+    profiles: [local-db]
     <<: *restart
     environment:
       POSTGRES_USER: agentforge
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/setup first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: agentforge
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -35,12 +38,13 @@ services:
     build: ./backend
     <<: [*restart, *hardened]
     depends_on:
-      postgres: {condition: service_healthy}
+      postgres: {condition: service_healthy, required: false}
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      DATABASE_URL: jdbc:postgresql://postgres:5432/agentforge
+      # hosted: postgresql://user:pass@host/db?sslmode=require (converted by the backend)
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/agentforge}
       DATABASE_USERNAME: agentforge
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup first}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?run scripts/setup first}
       JWT_KEY_DIR: /var/lib/agentforge/keys
@@ -48,7 +52,7 @@ services:
     volumes:
       - backend-keys:/var/lib/agentforge/keys
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
       interval: 10s
@@ -63,13 +67,19 @@ services:
       target: runtime
     <<: [*restart, *hardened]
     depends_on:
-      postgres: {condition: service_healthy}
+      postgres: {condition: service_healthy, required: false}
       backend: {condition: service_healthy}
     environment:
       ENV: production
-      DATABASE_URL: postgresql+asyncpg://agentforge:${POSTGRES_PASSWORD}@postgres:5432/agentforge_engine
+      # hosted: the same URL as the backend; the engine then uses its own database agentforge_engine there
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://agentforge:${POSTGRES_PASSWORD:-}@postgres:5432/agentforge_engine}
+      ENGINE_DATABASE_NAME: ${ENGINE_DATABASE_NAME:-agentforge_engine}
       BACKEND_URL: http://backend:8080
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      # bring your own key: user (default) | either | server
+      LLM_KEY_SOURCE: ${LLM_KEY_SOURCE:-user}
+      LLM_KEYS_SECRET: ${LLM_KEYS_SECRET:-}
+      LLM_ALLOW_CUSTOM_ENDPOINTS: ${LLM_ALLOW_CUSTOM_ENDPOINTS:-false}
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -92,6 +102,9 @@ services:
       LOCAL_DOCKER_PUBLIC_HOST: ${LOCAL_DOCKER_PUBLIC_HOST:-localhost}
       CORS_ORIGINS: '["${PUBLIC_URL:-http://localhost:3000}"]'
       PREVIEW_SECRET: ${PREVIEW_SECRET:-}
+      # Monitoring page: who sees the platform section (comma-separated emails; empty = every signed-in user)
+      MONITORING_ADMIN_EMAILS: ${MONITORING_ADMIN_EMAILS:-}
+      APP_PROBE_INTERVAL_SECONDS: ${APP_PROBE_INTERVAL_SECONDS:-60}
     volumes:
       - engine-data:/data
       # Docker access: runs generated tests in isolated containers and deploys approved apps.
@@ -99,7 +112,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"   # lets LLM_PROVIDER=ollama reach Ollama on your machine
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${ENGINE_HOST_PORT:-8000}:8000"
 
   # Web UI + backend-for-frontend (keeps tokens in httpOnly cookies)
   frontend:
@@ -115,25 +128,96 @@ services:
     ports:
       - "3000:3000"
 
-  # ── optional observability:  docker compose --profile monitoring up -d ──
+  # ── observability in Grafana Cloud (recommended):  COMPOSE_PROFILES=grafana-cloud ───────────
+  # One small agent: reads the engine, backend and server metrics and sends them to Grafana Cloud,
+  # where the dashboard, alerts and notifications live. Nothing is stored here.
+  alloy:
+    image: grafana/alloy:v1.5.1
+    profiles: [grafana-cloud]
+    <<: [*restart, *hardened]
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    environment:
+      GRAFANA_CLOUD_PROMETHEUS_URL: ${GRAFANA_CLOUD_PROMETHEUS_URL:-}
+      GRAFANA_CLOUD_PROMETHEUS_USER: ${GRAFANA_CLOUD_PROMETHEUS_USER:-}
+      GRAFANA_CLOUD_API_KEY: ${GRAFANA_CLOUD_API_KEY:-}
+      MONITORING_INSTANCE: ${MONITORING_INSTANCE:-agentforge}
+    pid: host
+    volumes:
+      - ./monitoring/alloy:/etc/alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      - /:/host/root:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    ports:
+      - "127.0.0.1:12345:12345"   # Alloy's own status page
+
+  # ── or everything on this machine:  COMPOSE_PROFILES=monitoring ──
+  # Prometheus collects the numbers, Grafana shows them, Alertmanager sends alerts (Telegram / email),
+  # node-exporter reports the server's CPU, memory and disk. All listen on 127.0.0.1 only:
+  # on a server, open Grafana through an SSH tunnel or the HTTPS proxy.
   prometheus:
     image: prom/prometheus:v2.55.1
     profiles: [monitoring]
-    <<: *restart
+    <<: [*restart, *hardened]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --web.external-url=${PROMETHEUS_URL:-http://localhost:9090}
     volumes:
       - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    profiles: [monitoring]
+    <<: [*restart, *hardened]
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
+    environment:
+      ALERT_TELEGRAM_BOT_TOKEN: ${ALERT_TELEGRAM_BOT_TOKEN:-}
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      ALERT_REPEAT_INTERVAL: ${ALERT_REPEAT_INTERVAL:-4h}
+      ALERTMANAGER_URL: ${ALERTMANAGER_URL:-http://localhost:9093}
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    profiles: [monitoring]
+    <<: [*restart, *hardened]
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes:
+      - /:/host:ro
 
   grafana:
     image: grafana/grafana:11.3.1
     profiles: [monitoring]
-    <<: *restart
+    <<: [*restart, *hardened]
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3001}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/agentforge.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3001:3000"
@@ -143,3 +227,6 @@ volumes:
   backend-keys:
   engine-data:
   grafana-data:
+  prometheus-data:
+  alertmanager-data:
+  alloy-data:

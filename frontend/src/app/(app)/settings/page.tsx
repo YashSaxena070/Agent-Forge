@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Cpu, Plus, Server, ShieldCheck, Trash2 } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
+import { ModelKeysPanel } from "@/components/model-keys";
 import { OtpInput } from "@/components/otp-input";
 import { Alert, Button, Empty, Panel, TempPill } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -244,9 +245,9 @@ function EngineInfo() {
     api.engine<SystemInfo>("/api/v1/system/info").then(setInfo).catch(() => undefined);
   }, []);
   if (!info) return null;
+  const shared = info.llmKeySource !== "user"; // with bring-your-own-key the model is each user's own
   const rows = [
-    ["Model provider", info.llmProvider],
-    ["Model", info.llmModel],
+    ...(shared ? [["Shared model provider", info.llmProvider], ["Shared model", info.llmModel]] : []),
     ["Test sandbox", info.sandbox === "docker" ? "Docker (no network)" : "Local process"],
     ["Automatic fix rounds", String(info.maxFixIterations)],
     ["Deploy to this machine", info.allowLocalDeploy ? "Allowed" : "Disabled"],
@@ -268,7 +269,8 @@ function EngineInfo() {
 export default function SettingsPage() {
   return (
     <div className="space-y-8">
-      <h1 className="display text-6xl uppercase">Settings</h1>
+      <h1 className="display text-5xl">Settings</h1>
+      <ModelKeysPanel />
       <DeployTargets />
       <TwoFactor />
       <EngineInfo />

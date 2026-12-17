@@ -26,6 +26,7 @@ def settings(tmp_path):
         sandbox_mode="subprocess",
         llm_provider="fake",
         max_fix_iterations=3,
+        app_probe_interval_seconds=0,
     )
 
 

@@ -9,16 +9,21 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.api import deploy as deploy_api
+from app.api import llm_keys as llm_keys_api
+from app.api import monitoring as monitoring_api
 from app.api import preview as preview_api
 from app.api import runs as runs_api
 from app.core.backend_client import BackendClient
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
+from app.core.metrics import Metrics, metrics
 from app.deploy.docker_deployer import DeployTarget, DockerDeployer
+from app.deploy.probe import AppProber
 from app.llm.client import LLM, PRESETS, LazyChatLLM
+from app.llm.keys import KeyService
 from app.pipeline.events import EventBus
 from app.pipeline.graph import Deps
 from app.pipeline.manager import RunManager
@@ -26,24 +31,6 @@ from app.sandbox.runner import SandboxRunner
 from app.store.db import Database
 
 log = get_logger(__name__)
-
-
-class Metrics:
-    def __init__(self) -> None:
-        self.runs_started = Counter("agentforge_runs_started_total", "Pipeline runs started")
-        self.http_latency = Histogram(
-            "agentforge_http_request_seconds", "HTTP latency", ["method", "route", "status"]
-        )
-
-
-_METRICS: Metrics | None = None
-
-
-def metrics() -> Metrics:
-    global _METRICS
-    if _METRICS is None:
-        _METRICS = Metrics()
-    return _METRICS
 
 
 @dataclass
@@ -56,6 +43,7 @@ class Services:
     deps: Deps
     manager: RunManager
     metrics: Metrics
+    prober: AppProber | None = None
 
 
 def create_app(settings: Settings | None = None, llm: LLM | None = None) -> FastAPI:
@@ -69,7 +57,11 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             from pathlib import Path
 
             Path(settings.database_url.split(":///", 1)[-1]).parent.mkdir(parents=True, exist_ok=True)
-        db = Database(settings.database_url)
+        from app.store.dburl import ensure_database
+
+        if await ensure_database(settings.db):
+            log.info("db.created", database=settings.db.name)
+        db = Database(settings.db.sqlalchemy_url)
         await db.create_all()
         bus = EventBus(db)
         backend = BackendClient(settings)
@@ -85,9 +77,12 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                 raise LookupError("Remote targets need the run to belong to a project")
             return await backend.resolve_deploy_target(target_id, run.organization_id, run.owner_id)
 
+        shared = llm or LazyChatLLM(settings)
+        keys = KeyService(settings, db, shared, force_shared=llm is not None)
         deps = Deps(
             settings=settings,
-            llm=llm or LazyChatLLM(settings),
+            llm=shared,
+            keys=keys,
             db=db,
             bus=bus,
             sandbox=SandboxRunner(settings),
@@ -96,11 +91,15 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         )
         manager = RunManager(deps)
         await manager.start()
-        app.state.services = Services(settings, db, bus, backend, deployer, deps, manager, metrics())
+        metrics().runs_active.set_function(lambda: len(manager._tasks))
+        prober = AppProber(settings, db)
+        prober.start()
+        app.state.services = Services(settings, db, bus, backend, deployer, deps, manager, metrics(), prober)
         log.info("engine.started", provider=settings.llm_provider, env=settings.env)
         try:
             yield
         finally:
+            await prober.stop()
             await manager.stop()
             await backend.aclose()
             await db.dispose()
@@ -140,6 +139,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     app.state.preview_key = preview_api.preview_key(settings)
     app.include_router(runs_api.router)
     app.include_router(deploy_api.router)
+    app.include_router(llm_keys_api.router)
+    app.include_router(monitoring_api.router)
     app.include_router(preview_api.router)
 
     @app.get("/health", tags=["ops"])
@@ -162,6 +163,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     async def system_info(request: Request) -> dict:
         svc = request.app.state.services
         return {
+            "llmKeySource": svc.deps.keys.source if svc.deps.keys else "server",
             "llmProvider": settings.llm_provider,
             "llmModel": settings.llm_model or PRESETS.get(settings.llm_provider, PRESETS["gemini"]).default_model,
             "sandbox": svc.deps.sandbox.mode(),

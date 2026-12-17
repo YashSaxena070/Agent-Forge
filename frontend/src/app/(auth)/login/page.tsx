@@ -49,7 +49,7 @@ function LoginForm() {
         {!needsMfa ? (
           <motion.form key="pw" onSubmit={submit} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
             <div>
-              <h1 className="display text-5xl uppercase">Welcome back</h1>
+              <h1 className="display text-4xl">Welcome back</h1>
               <p className="mt-2 text-steel-300">Sign in to see what your crew has built.</p>
             </div>
             {error && <Alert>{error}</Alert>}
@@ -70,7 +70,7 @@ function LoginForm() {
         ) : (
           <motion.form key="mfa" onSubmit={submit} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
             <div>
-              <h1 className="display text-5xl uppercase">Two-step check</h1>
+              <h1 className="display text-4xl">Two-step check</h1>
               <p className="mt-2 text-steel-300">
                 {useBackup ? "Enter one of your 10-character backup codes." : "Enter the 6-digit code from your authenticator app."}
               </p>
